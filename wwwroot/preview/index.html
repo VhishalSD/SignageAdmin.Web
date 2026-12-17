@@ -787,6 +787,7 @@
             <div class="hyp-rente-label">Actuele Hypotheekrentes</div>
             <div class="hyp-rente-img">
                 <img
+                        id="hyp-rente-image"
                         src="https://adviesmodules.nl/api/public/images/rentes/ec5054cbc1e3931c31b00a69404fc86efddc8c1a08d5634824e28230240d1502.gif"
                         alt="Actuele hypotheekrentes"
                 >
@@ -854,6 +855,39 @@
     var slidesSignature = null;
     var slidesLoadFailed = false;
     var SLIDES_REFRESH_INTERVAL = 3000;
+
+    var MORTGAGE_RATES_REFRESH_INTERVAL = 30 * 60 * 1000;
+    var mortgageRatesRefreshTimer = null;
+    var mortgageRatesRefreshInFlight = false;
+    var mortgageRatesImageUrl = document.getElementById('hyp-rente-image').src;
+
+    function refreshMortgageRatesImage() {
+        if (mortgageRatesRefreshInFlight) return;
+        var imageEl = document.getElementById('hyp-rente-image');
+        if (!imageEl) return;
+
+        var url = new URL(mortgageRatesImageUrl);
+        url.searchParams.set('v', Date.now().toString());
+        var nextImage = new Image();
+        mortgageRatesRefreshInFlight = true;
+
+        nextImage.onload = function() {
+            imageEl.src = nextImage.src;
+            mortgageRatesRefreshInFlight = false;
+        };
+        nextImage.onerror = function() {
+            mortgageRatesRefreshInFlight = false;
+            console.error('Renteafbeelding kon niet worden vernieuwd:', url.href);
+        };
+        nextImage.src = url.href;
+    }
+
+    function startMortgageRatesRefresh() {
+        if (mortgageRatesRefreshTimer !== null) return;
+        mortgageRatesRefreshTimer = setInterval(refreshMortgageRatesImage, MORTGAGE_RATES_REFRESH_INTERVAL);
+    }
+
+    startMortgageRatesRefresh();
 
     function showPlayerMessage(message) {
         var messageEl = document.getElementById('player-message');
