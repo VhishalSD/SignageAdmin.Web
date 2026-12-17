@@ -1,405 +1,37 @@
-﻿@page
+@page
 @model SignageAdmin.Web.Pages.IndexModel
 @{
-    ViewData["Title"] = "Signage beheer";
+    ViewData["Title"] = "Dashboard";
     var totaal = Model.Slides.Count;
     var actieve = Model.SlidesForPreview.Count;
-    var panden = Model.SlidesForPreview.Count(slide => slide.Type == "pand");
-    var inactieve = Model.Slides.Count(slide => !slide.IsActief);
-    var actieveSlides = Model.SlidesForPreview.ToList();
-    var inactieveSlides = Model.Slides.Where(slide => !slide.IsActief).ToList();
-    var huidigVrijeSlideBestand = !string.IsNullOrWhiteSpace(Model.Afbeelding)
-        ? System.IO.Path.GetFileName(Model.Afbeelding)
-        : "";
+    var inactieve = totaal - actieve;
+    var huidigVrijeSlideBestand = System.IO.Path.GetFileName(Model.Afbeelding ?? "");
+    var editorOpen = Model.IsEditMode || !ViewData.ModelState.IsValid || Request.Query["new"] == "1";
 }
-
-<style>
-    .admin-subtitle {
-        color: #cbd5e1;
-        font-weight: 500;
-        margin-bottom: 0;
-    }
-
-    .admin-page-title {
-        color: #f8fafc;
-    }
-
-    .admin-page-subtitle {
-        color: #cbd5e1;
-        font-weight: 500;
-        margin-bottom: 0;
-    }
-
-    .section-count {
-        color: #d1d5db;
-        font-weight: 500;
-    }
-
-    .surface-card {
-        background: rgba(255, 255, 255, 0.38);
-        border: 1px solid rgba(255, 255, 255, 0.14) !important;
-        box-shadow: 0 16px 36px rgba(0, 0, 0, 0.14);
-        backdrop-filter: blur(18px) saturate(160%);
-        -webkit-backdrop-filter: blur(18px) saturate(160%);
-    }
-
-    .glass-table-wrap {
-        background: rgba(255, 255, 255, 0.16);
-        border: 1px solid rgba(255, 255, 255, 0.22);
-        border-radius: 1rem;
-        overflow: hidden;
-        box-shadow: 0 18px 40px rgba(15, 23, 42, 0.16);
-        backdrop-filter: blur(18px) saturate(160%);
-        -webkit-backdrop-filter: blur(18px) saturate(160%);
-    }
-
-    .surface-table {
-        background: transparent;
-        margin-bottom: 0;
-    }
-
-    .surface-table thead th {
-        background: rgba(20, 20, 24, 0.76) !important;
-        color: #fff;
-        border-color: rgba(255, 255, 255, 0.12) !important;
-    }
-
-    .surface-table tbody td {
-        background: rgba(255, 255, 255, 0.38);
-        border-color: rgba(255, 255, 255, 0.14);
-    }
-
-    .surface-table tbody tr:nth-child(even) td {
-        background: rgba(255, 255, 255, 0.28);
-    }
-
-    .surface-table tbody tr:hover td {
-        background: rgba(255, 255, 255, 0.38);
-    }
-
-    .surface-table tbody tr:nth-child(even):hover td {
-        background: rgba(255, 255, 255, 0.28);
-    }
-
-    .surface-empty {
-        background: rgba(243, 235, 196, 0.92);
-        border: 1px solid rgba(169, 140, 46, 0.18);
-        color: #5d4b12;
-    }
-
-    .surface-card .card-header {
-        background: rgba(20, 20, 24, 0.76) !important;
-        color: #fff !important;
-    }
-
-    .surface-card .form-label,
-    .surface-card .form-section-title,
-    .surface-card h1,
-    .surface-card h2,
-    .surface-card h3,
-    .surface-card h4,
-    .surface-card h5,
-    .surface-card h6,
-    .surface-card .card-body,
-    .surface-card .card-body strong,
-    .surface-card .form-preview-title {
-        color: #f8fafc;
-    }
-
-    .surface-card .section-note,
-    .surface-card .text-muted,
-    .surface-card .admin-subtitle {
-        color: #d1d5db !important;
-        font-weight: 500;
-    }
-
-    .surface-card .form-control,
-    .surface-card .form-select,
-    .surface-card textarea {
-        background: rgba(255, 255, 255, 0.72);
-        border-color: rgba(0, 0, 0, 0.12);
-        color: #111827;
-    }
-
-    .surface-card .form-control::placeholder,
-    .surface-card textarea::placeholder {
-        color: #6b7280;
-    }
-
-
-    .admin-form .form-label {
-        font-weight: 600;
-        margin-bottom: 0.35rem;
-    }
-
-    .section-note {
-        color: #6c757d;
-        font-size: 0.95rem;
-    }
-
-    .actions-grid {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(72px, 1fr));
-        gap: 0.3rem;
-        min-width: 160px;
-    }
-
-    .actions-grid form {
-        margin: 0;
-    }
-
-    .actions-grid .btn {
-        width: 100%;
-        white-space: nowrap;
-        padding: 0.28rem 0.45rem;
-        font-size: 0.78rem;
-        border-radius: 0.5rem;
-    }
-
-    .btn-move {
-        font-weight: 700;
-        letter-spacing: 0.02em;
-    }
-
-    .btn-action-neutral {
-        background: #fff;
-        border: 1px solid #d0d7de;
-        color: #495057;
-    }
-
-    .btn-action-neutral:hover {
-        background: #f8f9fa;
-        border-color: #b8c2cc;
-        color: #343a40;
-    }
-
-    .btn-action-edit {
-        background: #fff8e1;
-        border: 1px solid #ffe082;
-        color: #7a5a00;
-    }
-
-    .btn-action-edit:hover {
-        background: #ffefb3;
-        border-color: #ffd54f;
-        color: #5f4500;
-    }
-
-    .btn-action-toggle {
-        background: #f3f6f9;
-        border: 1px solid #cfd6dd;
-        color: #334155;
-    }
-
-    .btn-action-toggle:hover {
-        background: #e8edf2;
-        border-color: #bcc5cf;
-        color: #1f2937;
-    }
-
-    .btn-action-danger {
-        background: #fff5f5;
-        border: 1px solid #f5c2c7;
-        color: #b02a37;
-    }
-
-    .btn-action-danger:hover {
-        background: #ffe3e6;
-        border-color: #e7a4ab;
-        color: #8b1e2a;
-    }
-
-    .confirm-overlay {
-        position: fixed;
-        inset: 0;
-        background: rgba(0, 0, 0, 0.45);
-        display: none;
-        align-items: center;
-        justify-content: center;
-        z-index: 1060;
-        padding: 1rem;
-    }
-
-    .confirm-modal {
-        width: min(420px, 92vw);
-        background: #fff;
-        border-radius: 0.85rem;
-        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
-        overflow: hidden;
-    }
-
-    .confirm-modal-header {
-        padding: 1rem 1.25rem 0.5rem;
-        font-size: 1.05rem;
-        font-weight: 700;
-    }
-
-    .confirm-modal-body {
-        padding: 0 1.25rem 1rem;
-        color: #737b85;
-    }
-
-    .confirm-modal-actions {
-        display: flex;
-        justify-content: flex-end;
-        gap: 0.65rem;
-        padding: 0 1.25rem 1.25rem;
-    }
-
-    .price-cell {
-        white-space: nowrap;
-    }
-
-    .table-clean .meta-text {
-        color: #d1d5db;
-        font-size: 0.9rem;
-        margin-top: 0.15rem;
-    }
-
-    .table-clean th,
-    .table-clean td {
-        vertical-align: middle;
-        color: #f3f4f6;
-    }
-
-    .inactive-section {
-        opacity: 0.92;
-    }
-
-    .inactive-section .table {
-        font-size: 0.92rem;
-    }
-
-    .inactive-section .badge {
-        font-size: 0.75rem;
-    }
-
-    .inactive-section .section-note {
-        font-size: 0.88rem;
-    }
-
-    .preview-frame {
-        width: 100%;
-        max-width: 260px;
-        aspect-ratio: 9 / 16;
-        margin: 0;
-        border: 1px solid #dee2e6;
-        border-radius: 0.75rem;
-        background: rgba(237, 240, 243, 0.95);
-        overflow: hidden;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.05);
-    }
-
-    .preview-frame img {
-        width: 100%;
-        height: 100%;
-        object-fit: contain;
-        background: #f8f9fa;
-    }
-
-    .form-layout {
-        display: grid;
-        grid-template-columns: minmax(0, 1.7fr) minmax(260px, 0.9fr);
-        gap: 1.5rem;
-        align-items: start;
-    }
-
-    .form-preview-card {
-        background: rgba(255, 255, 255, 0.34);
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        border-radius: 0.75rem;
-        padding: 1rem;
-        box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.05);
-        backdrop-filter: blur(14px);
-        -webkit-backdrop-filter: blur(14px);
-    }
-
-    .form-preview-card .form-preview-title {
-        color: #111827 !important;
-    }
-
-    .form-preview-card .section-note {
-        color: #9ca3af !important;
-    }
-
-    .form-preview-title {
-        font-weight: 600;
-        margin-bottom: 0.35rem;
-    }
-
-    .form-section-title {
-        font-size: 0.85rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-        color: #6c757d;
-        margin-bottom: 0.35rem;
-    }
-
-    .form-section-divider {
-        border-top: 1px solid #e9ecef;
-        padding-top: 1rem;
-        margin-top: 0.25rem;
-    }
-
-    @@media (max-width: 991.98px) {
-        .form-layout {
-            grid-template-columns: 1fr;
-        }
-
-        .form-preview-card {
-            margin-top: 0.5rem;
-        }
-    }
-</style>
-
-<div class="container py-4">
-    <div class="d-flex justify-content-between align-items-start mb-4">
-        <div>
-            <h1 class="mb-1 admin-page-title">Signage beheer</h1>
-            <p class="admin-page-subtitle">Beheer hier alle panden en schermen voor de weergave.</p>
-        </div>
-        <a asp-page="/Live" class="btn btn-dark">Open schermweergave</a>
+<div id="dashboard" data-editor-open="@editorOpen.ToString().ToLowerInvariant()">
+    <div class="page-heading">
+        <div><h1 id="pageTitle">Overzicht</h1><p class="text-muted" id="pageDescription">Een helder overzicht van wat er op je scherm verschijnt.</p></div>
+        <div class="heading-actions"><a asp-page="/Beheervoorbeeld" target="_blank" rel="noopener" class="btn btn-outline-secondary"><svg class="icon"><use href="#icon-screen" /></svg>Beheervoorbeeld ↗</a><button type="button" class="btn btn-primary" id="addSlide"><svg class="icon"><use href="#icon-plus" /></svg>Slide toevoegen</button></div>
     </div>
-
-
     @if (!string.IsNullOrWhiteSpace(Model.SuccessMessage))
     {
-        <div id="successToast" class="position-fixed top-50 start-50 translate-middle shadow" style="z-index: 1055; width: min(420px, 90vw);">
-            <div class="card border-0">
-                <div class="card-body d-flex justify-content-between align-items-start gap-3">
-                    <div>
-                        <div class="fw-semibold text-success mb-1">Actie voltooid</div>
-                        <div>@Model.SuccessMessage</div>
-                    </div>
-                    <button type="button" class="btn-close" aria-label="Sluiten" onclick="document.getElementById('successToast').remove()"></button>
-                </div>
-            </div>
-        </div>
-
-        <script>
-            setTimeout(function () {
-                var toast = document.getElementById('successToast');
-                if (toast) {
-                    toast.remove();
-                }
-            }, 3000);
-        </script>
+        <div class="alert alert-success d-flex justify-content-between" role="status">@Model.SuccessMessage<button type="button" class="btn-close" aria-label="Melding sluiten" onclick="this.parentElement.remove()"></button></div>
     }
-
-    <div class="card shadow-sm border-0 mb-4 surface-card">
-        <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
-            <span>@(Model.IsEditMode ? "Slide bewerken" : "Nieuwe slide toevoegen")</span>
-            @if (Model.IsEditMode)
-            {
-                <span class="badge bg-warning text-dark">Bewerkmodus</span>
-            }
-        </div>
-        <div class="card-body admin-form">
-            <form method="post" enctype="multipart/form-data">
+    <section id="welcomeHint" class="welcome-hint" hidden>
+        <div><strong>Welkom bij je nieuwe werkplek</strong><p>Ontdek het dashboard in een korte rondleiding. Je kiest zelf wanneer.</p></div>
+        <div class="d-flex gap-2"><button class="btn btn-primary btn-sm" type="button" data-start-tour="intro">Laat me rondkijken</button><button class="btn btn-outline-secondary btn-sm" id="dismissWelcome" type="button">Niet nu</button></div>
+    </section>
+    <section id="overviewStats" class="stat-grid" aria-label="Overzicht slides">
+        <article class="stat-card"><span class="stat-icon"><svg class="icon"><use href="#icon-slides" /></svg></span><p>Totaal slides</p><strong>@totaal</strong><span>Actieve en inactieve slides</span></article>
+        <article class="stat-card"><span class="stat-icon green"><svg class="icon"><use href="#icon-check" /></svg></span><p>Actief op het scherm</p><strong>@actieve</strong><span><i class="status-dot"></i>In de afspeellijst</span></article>
+        <article class="stat-card"><span class="stat-icon"><svg class="icon"><use href="#icon-pause" /></svg></span><p>Inactieve slides</p><strong>@inactieve</strong><span>Bewaard voor later</span></article>
+        <article class="stat-card"><span class="stat-icon"><svg class="icon"><use href="#icon-clock" /></svg></span><p>Duur van één ronde</p><strong>@Model.SlidesForPreview.Sum(s => (long)Math.Max(1, s.DurationSeconds))<small> sec</small></strong><span>Alle actieve slides samen</span></article>
+    </section>
+    <div id="practiceBanner" class="alert alert-info" hidden><strong>Veilig oefenen</strong> · Je werkt met oefengegevens. Er wordt niets opgeslagen of op het echte scherm veranderd.</div>
+    <section id="editorPanel" class="panel mb-4" hidden="@(!editorOpen)">
+        <div class="panel-heading"><div><p class="eyebrow">SLIDE-EDITOR</p><h2 id="editorTitle">@(Model.IsEditMode ? "Slide bewerken" : "Nieuwe slide")</h2></div><button type="button" class="btn btn-outline-secondary btn-sm" data-start-tour="create">Hulp bij toevoegen</button></div>
+        <div class="panel-body">
+            <form id="slideEditorForm" method="post" enctype="multipart/form-data">
                 <input type="hidden" name="EditId" value="@Model.EditId" />
                 <p class="section-note mb-3">Voeg hier een nieuwe slide toe of werk een bestaande slide bij. De velden zijn hieronder opgesplitst per onderdeel.</p>
 
@@ -415,8 +47,6 @@
                         </ul>
                     </div>
                 }
-                <div class="form-layout">
-                    <div>
                         <div class="row g-3">
                             <div class="col-12">
                                 <div class="form-section-title">Algemene gegevens</div>
@@ -478,9 +108,11 @@
                                     <div class="text-danger small mt-1">@ViewData.ModelState[nameof(Model.DurationSeconds)]!.Errors[0].ErrorMessage</div>
                                 }
                             </div>
-                            <div class="col-12 form-section-divider">
-                                <div class="form-section-title">Slide-inhoud</div>
-                            </div>
+                </div>
+                <section id="slideContent" class="form-section-divider">
+                    <h3 id="contentHeading">Slide-inhoud</h3>
+                    <div class="form-layout">
+                        <div><div class="row g-3">
                             <div class="col-md-6">
                                 <label id="titelLabel" class="form-label">Titel / adres</label>
                                 <input id="titelInput" name="Titel" class="form-control" value="@Model.Titel" placeholder="Bijvoorbeeld: Kerklaan 12" />
@@ -518,7 +150,7 @@
                                 <label class="form-label">Energielabel</label>
                                 <input name="EnergieLabel" class="form-control" value="@Model.EnergieLabel" placeholder="Bijvoorbeeld: A of B" />
                             </div>
-                            <div class="col-12 form-section-divider">
+                            <div id="mediaHeading" class="col-12 form-section-divider">
                                 <div class="form-section-title">Media</div>
                             </div>
                             <div class="col-12" id="afbeeldingWrapper">
@@ -553,242 +185,86 @@
                         </div>
                     </div>
                     <div class="form-preview-card">
-                        <div class="form-preview-title mb-2">Afbeeldingscontrole op scherm</div>
+                        <div class="form-preview-title mb-2">Afbeeldingsvoorbeeld</div>
                         <div id="formPreviewContent">
                             <p class="section-note mb-3">
-                                Hier controleer je alleen of de juiste afbeelding is gekozen. PDF-bestanden tonen hier alleen een blauwe controlekaart en zijn zichtbaar in de schermweergave.
+                                Klik op de afbeelding om te vergroten. Bekijk opgeslagen PDF’s in het beheervoorbeeld.
                             </p>
-                            <div class="preview-frame mx-auto">
+                            <button type="button" class="preview-frame" id="zoomPreview" aria-label="Afbeelding vergroten" disabled>
                                 <img id="afbeeldingPreview" src="" alt="Afbeeldingspreview" />
-                            </div>
+                            </button>
                         </div>
                     </div>
                 </div>
-                <div class="mt-4 d-flex gap-2">
+                </section>
+                <div class="editor-actions mt-4 d-flex gap-2" id="editorActions">
                     <button type="submit" class="btn btn-primary">@(Model.IsEditMode ? "Wijzigingen opslaan" : "Slide opslaan")</button>
-                    @if (Model.IsEditMode)
-                    {
-                        <a asp-page="./Index" class="btn btn-secondary">Annuleren</a>
-                    }
+                    <a asp-page="./Index" class="btn btn-outline-secondary" id="cancelEditor">Annuleren</a>
                 </div>
             </form>
         </div>
-    </div>
-
-    <div class="d-flex justify-content-between align-items-center mb-2">
-        <div>
-            <h2 class="h5 mb-1 admin-page-title">Previewvolgorde</h2>
-            <p class="section-note mb-0">Deze tabel laat alleen actieve slides zien, in exact dezelfde volgorde als op het scherm.</p>
+    </section>
+    <section class="panel" id="slidesPanel">
+        <div class="panel-heading"><div><h2>Je slides</h2><p class="text-muted mb-0">Beheer de inhoud en de volgorde van je scherm.</p></div><span class="count-label">@totaal totaal</span></div>
+        <div class="slide-toolbar" id="slideFilters">
+            <div class="search-field"><svg class="icon"><use href="#icon-search" /></svg><input id="slideSearch" class="form-control" type="search" placeholder="Zoek op titel, plaats of bedrijf…" aria-label="Slides doorzoeken" /></div>
+            <select id="companyFilter" class="form-select" aria-label="Filter op bedrijf"><option value="">Alle bedrijven</option><option>Reliplan</option><option>Vastgoed Experts</option><option>De Financiële Experts</option><option value="vrije-slide">Vrije slides</option></select>
         </div>
-        <span class="section-count">@Model.SlidesForPreview.Count actieve slide(s)</span>
-    </div>
-
-    @if (!Model.SlidesForPreview.Any())
-    {
-        <div class="alert surface-empty">Er zijn nog geen actieve slides gevonden voor het scherm.</div>
-    }
-    else
-    {
-        <div class="table-responsive glass-table-wrap">
-            <table class="table table-sm table-bordered align-middle surface-table table-clean">
-                <thead>
-                <tr>
-                    <th>Volgorde</th>
-                    <th>Soort</th>
-                    <th>Slide</th>
-                    <th>Bedrijf</th>
-                    <th>Prijs</th>
-                    <th>Zichtbaar</th>
-                    <th>Duur</th>
-                    <th>Acties</th>
-                </tr>
-                </thead>
-                <tbody>
-                @foreach (var slide in actieveSlides)
+        <div class="status-tabs" role="tablist" aria-label="Zichtbaarheid" id="statusTabs">
+            <button type="button" class="active" role="tab" aria-selected="true" data-status="all">Alle slides <span>@totaal</span></button>
+            <button type="button" role="tab" aria-selected="false" data-status="active">Actief <span>@actieve</span></button>
+            <button type="button" role="tab" aria-selected="false" data-status="inactive">Inactief <span>@inactieve</span></button>
+        </div>
+        <div class="table-responsive">
+            <table class="table slide-table align-middle mb-0" aria-label="Slides beheren">
+                <thead><tr><th scope="col">Volgorde</th><th scope="col">Slide</th><th scope="col">Bedrijf</th><th scope="col">Zichtbaarheid</th><th scope="col">Duur</th><th scope="col">Acties</th></tr></thead>
+                <tbody id="slideRows">
+                @foreach (var slide in Model.Slides)
                 {
-                    var isFirstSlide = actieveSlides.First().Id == slide.Id;
-                    var isLastSlide = actieveSlides.Last().Id == slide.Id;
-                    <tr>
-                        <td>@slide.Volgorde</td>
-                        <td>
-                            <span class="badge @(slide.Type == "hypotheek" ? "bg-secondary" : "bg-primary")">@slide.Type</span>
-                        </td>
-                        <td>
-                            <div class="fw-semibold">@slide.Titel</div>
-                            <div class="meta-text">@slide.Plaats</div>
-                        </td>
-                        <td>
-                            <span class="fw-semibold">@slide.Bedrijf</span>
-                            <div class="meta-text">@slide.Status</div>
-                        </td>
-                        <td class="price-cell">@slide.Prijs</td>
-                        <td>
-                            @if (slide.IsActief)
-                            {
-                                <span class="badge bg-success">Ja</span>
-                            }
-                            else
-                            {
-                                <span class="badge bg-secondary">Nee</span>
-                            }
-                        </td>
-                        <td>@slide.DurationSeconds sec</td>
-                        <td>
-                            <div class="actions-grid">
-                                <form method="post" asp-page-handler="MoveUp" class="d-inline">
-                                    <input type="hidden" name="id" value="@slide.Id" />
-                                    <button type="submit" class="btn btn-sm btn-action-neutral btn-move" disabled="@isFirstSlide">↑</button>
-                                </form>
-                                <form method="post" asp-page-handler="MoveDown" class="d-inline">
-                                    <input type="hidden" name="id" value="@slide.Id" />
-                                    <button type="submit" class="btn btn-sm btn-action-neutral btn-move" disabled="@isLastSlide">↓</button>
-                                </form>
-                                <form method="get" asp-page="./Index" class="d-inline">
-                                    <input type="hidden" name="editId" value="@slide.Id" />
-                                    <button type="submit" class="btn btn-sm btn-action-edit">Bewerk</button>
-                                </form>
-                                <form method="post" asp-page-handler="Deactivate" class="d-inline">
-                                    <input type="hidden" name="id" value="@slide.Id" />
-                                    <button type="submit" class="btn btn-sm btn-action-toggle">Uit</button>
-                                </form>
-                                <button type="button" class="btn btn-sm btn-action-danger" onclick="openDeleteModal(@slide.Id)">Verwijder</button>
-                            </div>
-                        </td>
+                    var first = slide.Id == Model.Slides.First().Id;
+                    var last = slide.Id == Model.Slides.Last().Id;
+                    var title = string.IsNullOrWhiteSpace(slide.Titel) ? (slide.Type == "hypotheek" ? "Actuele hypotheekrentes" : "Vrije slide") : slide.Titel;
+                    <tr data-id="@slide.Id" data-company="@slide.Bedrijf" data-type="@slide.Type" data-active="@slide.IsActief.ToString().ToLowerInvariant()" data-search="@($"{title} {slide.Plaats} {slide.Bedrijf} {slide.Status} {slide.Type}")">
+                        <td><div class="order-controls"><span class="order-number">@slide.Volgorde</span><div>
+                            <form method="post" asp-page-handler="MoveUp"><input type="hidden" name="id" value="@slide.Id" /><button class="icon-button" type="submit" disabled="@first" aria-label="@title omhoog" title="Eén positie omhoog"><svg class="icon"><use href="#icon-up" /></svg></button></form>
+                            <form method="post" asp-page-handler="MoveDown"><input type="hidden" name="id" value="@slide.Id" /><button class="icon-button" type="submit" disabled="@last" aria-label="@title omlaag" title="Eén positie omlaag"><svg class="icon"><use href="#icon-down" /></svg></button></form>
+                        </div></div></td>
+                        <td><div class="slide-identity"><div class="slide-thumbnail"><svg class="icon"><use href="@(slide.Type == "hypotheek" ? "#icon-chart" : "#icon-image")" /></svg>@if (!string.IsNullOrWhiteSpace(slide.Afbeelding) && !slide.Afbeelding.Split('?')[0].EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)) { <img data-media="@slide.Afbeelding" alt="" loading="lazy" /> }</div><div><a asp-page="/Index" asp-route-editId="@slide.Id" class="slide-title">@title</a><div class="meta-text">@(slide.Type == "pand" ? "Pand" : slide.Type == "hypotheek" ? "Hypotheek" : "Vrije slide") @(!string.IsNullOrWhiteSpace(slide.Plaats) ? "· " + slide.Plaats : "")</div><div class="meta-text">@slide.Prijs</div></div></div></td>
+                        <td><span class="company-name">@(string.IsNullOrWhiteSpace(slide.Bedrijf) ? "Eigen content" : slide.Bedrijf)</span><div class="meta-text">@slide.Status</div></td>
+                        <td><span class="status-badge @(slide.IsActief ? "is-active" : "is-inactive")"><i></i>@(slide.IsActief ? "Actief" : "Inactief")</span></td>
+                        <td class="text-nowrap">@slide.DurationSeconds sec</td>
+                        <td><div class="row-actions">
+                            <a asp-page="/Index" asp-route-editId="@slide.Id" class="btn btn-sm btn-outline-secondary" title="Slide bewerken"><svg class="icon"><use href="#icon-edit" /></svg><span>Bewerken</span></a>
+                            <form method="post" asp-page-handler="@(slide.IsActief ? "Deactivate" : "Activate")"><input type="hidden" name="id" value="@slide.Id" /><button class="icon-button" type="submit" aria-label="@(slide.IsActief ? "Deactiveren" : "Activeren") @title" title="@(slide.IsActief ? "Verbergen op scherm" : "Tonen op scherm")"><svg class="icon"><use href="@(slide.IsActief ? "#icon-pause" : "#icon-play")" /></svg></button></form>
+                            <button type="button" class="icon-button danger" onclick="openDeleteModal(@slide.Id)" aria-label="Verwijder @title" title="Slide verwijderen"><svg class="icon"><use href="#icon-trash" /></svg></button>
+                        </div></td>
                     </tr>
                 }
                 </tbody>
             </table>
         </div>
-    }
-
-    <div class="mt-4 inactive-section">
-    <div class="d-flex justify-content-between align-items-center mb-2">
-        <div>
-            <h2 class="h6 text-uppercase mb-1 section-count">Inactieve slides</h2>
-            <p class="section-note mb-0">Dit overzicht toont alleen inactieve slides, zodat verborgen items niet uit beeld verdwijnen.</p>
-        </div>
-        <span class="section-count">@inactieve inactieve slide(s)</span>
-    </div>
-
-    @if (!Model.Slides.Any(slide => !slide.IsActief))
-    {
-        <div class="alert surface-empty">Er zijn nog geen inactieve slides gevonden.</div>
-    }
-    else
-    {
-        <div class="table-responsive glass-table-wrap">
-            <table class="table table-sm table-bordered align-middle surface-table table-clean">
-                <thead>
-                <tr>
-                    <th>Volgorde</th>
-                    <th>Soort</th>
-                    <th>Slide</th>
-                    <th>Bedrijf</th>
-                    <th>Prijs</th>
-                    <th>Zichtbaar</th>
-                    <th>Duur</th>
-                    <th>Acties</th>
-                </tr>
-                </thead>
-                <tbody>
-                @foreach (var slide in inactieveSlides)
-                {
-                    var isFirstSlide = inactieveSlides.First().Id == slide.Id;
-                    var isLastSlide = inactieveSlides.Last().Id == slide.Id;
-                    <tr>
-                        <td>@slide.Volgorde</td>
-                        <td>
-                            <span class="badge @(slide.Type == "hypotheek" ? "bg-secondary" : "bg-primary")">@slide.Type</span>
-                        </td>
-                        <td>
-                            <div class="fw-semibold">@slide.Titel</div>
-                            <div class="meta-text">@slide.Plaats</div>
-                        </td>
-                        <td>
-                            <span class="fw-semibold">@slide.Bedrijf</span>
-                            <div class="meta-text">@slide.Status</div>
-                        </td>
-                        <td class="price-cell">@slide.Prijs</td>
-                        <td>
-                            @if (slide.IsActief)
-                            {
-                                <span class="badge bg-success">Ja</span>
-                            }
-                            else
-                            {
-                                <span class="badge bg-secondary">Nee</span>
-                            }
-                        </td>
-                        <td>@slide.DurationSeconds sec</td>
-                        <td>
-                            <div class="actions-grid">
-                                <form method="post" asp-page-handler="MoveUp" class="d-inline">
-                                    <input type="hidden" name="id" value="@slide.Id" />
-                                    <button type="submit" class="btn btn-sm btn-action-neutral btn-move" disabled="@isFirstSlide">↑</button>
-                                </form>
-                                <form method="post" asp-page-handler="MoveDown" class="d-inline">
-                                    <input type="hidden" name="id" value="@slide.Id" />
-                                    <button type="submit" class="btn btn-sm btn-action-neutral btn-move" disabled="@isLastSlide">↓</button>
-                                </form>
-                                <form method="get" asp-page="./Index" class="d-inline">
-                                    <input type="hidden" name="editId" value="@slide.Id" />
-                                    <button type="submit" class="btn btn-sm btn-action-edit">Bewerk</button>
-                                </form>
-                                <form method="post" asp-page-handler="Activate" class="d-inline">
-                                    <input type="hidden" name="id" value="@slide.Id" />
-                                    <button type="submit" class="btn btn-sm btn-action-toggle">Aan</button>
-                                </form>
-                                <button type="button" class="btn btn-sm btn-action-danger" onclick="openDeleteModal(@slide.Id)">Verwijder</button>
-                            </div>
-                        </td>
-                    </tr>
-                }
-                </tbody>
-            </table>
-        </div>
-    }
-    </div>
+        <div id="emptySlides" class="empty-state" hidden><svg class="icon"><use href="#icon-search" /></svg><h3>Geen slides gevonden</h3><p>Pas je zoekopdracht aan of voeg een nieuwe slide toe.</p><button class="btn btn-outline-secondary btn-sm" type="button" id="resetFilters">Filters wissen</button></div>
+        <div class="panel-footer"><span id="slideResultCount" role="status"></span><span>Actieve slides spelen in bovenstaande volgorde.</span></div>
+    </section>
+    <section id="overviewTip" class="bottom-callout"><div class="stat-icon"><svg class="icon"><use href="#icon-help" /></svg></div><div><h3>Even hulp nodig?</h3><p>Leer het stap voor stap. Oefen veilig met toevoegen, ordenen en publiceren.</p></div><a href="/?view=help" class="btn btn-outline-secondary">Naar het helpcentrum <span aria-hidden="true">→</span></a></section>
+    <partial name="_HelpCenter" />
 </div>
-<div id="deleteConfirmOverlay" class="confirm-overlay">
-    <div class="confirm-modal">
-        <div class="confirm-modal-header">Slide verwijderen</div>
-        <div class="confirm-modal-body">
-            Weet je zeker dat je deze slide wilt verwijderen?
-        </div>
-        <div class="confirm-modal-actions">
-            <button type="button" class="btn btn-outline-secondary" onclick="closeDeleteModal()">Annuleren</button>
-            <button type="button" class="btn btn-action-danger" onclick="submitDeleteModal()">Verwijder</button>
-        </div>
-    </div>
-</div>
-
-<form id="deleteSlideForm" method="post" asp-page-handler="Delete" style="display:none;">
-    <input type="hidden" name="id" id="deleteSlideId" />
-</form>
-
+<dialog id="imageZoom" aria-label="Vergrote afbeelding">
+    <form method="dialog"><button class="btn btn-outline-secondary" type="button" onclick="this.closest('dialog').close()">Sluiten ×</button></form>
+    <img alt="Vergrote afbeelding van de slide" />
+</dialog>
+<dialog id="deleteConfirmOverlay" class="confirm-modal" aria-labelledby="deleteTitle">
+    <div class="panel-body"><span class="stat-icon danger"><svg class="icon"><use href="#icon-trash" /></svg></span><h2 id="deleteTitle" class="mt-3">Slide verwijderen?</h2><p>Deze slide verdwijnt uit het overzicht en van het scherm. Je kunt dit niet ongedaan maken. Wil je de slide bewaren? Kies dan voor deactiveren.</p><div class="d-flex justify-content-end gap-2"><button type="button" class="btn btn-outline-secondary" onclick="closeDeleteModal()">Annuleren</button><button type="button" class="btn btn-danger" onclick="submitDeleteModal()">Verwijderen</button></div></div>
+</dialog>
+<form id="deleteSlideForm" method="post" asp-page-handler="Delete" hidden><input type="hidden" name="id" id="deleteSlideId" /></form>
 <script src="~/js/media-paths.js" asp-append-version="true"></script>
 <script>
     function openDeleteModal(id) {
-        var overlay = document.getElementById('deleteConfirmOverlay');
-        var input = document.getElementById('deleteSlideId');
-
-        if (!overlay || !input) return;
-
-        input.value = id;
-        overlay.style.display = 'flex';
+        document.getElementById('deleteSlideId').value = id;
+        document.getElementById('deleteConfirmOverlay').showModal();
     }
-
-    function closeDeleteModal() {
-        var overlay = document.getElementById('deleteConfirmOverlay');
-        if (!overlay) return;
-        overlay.style.display = 'none';
-    }
-
-    function submitDeleteModal() {
-        var form = document.getElementById('deleteSlideForm');
-        if (!form) return;
-        form.submit();
-    }
+    function closeDeleteModal() { document.getElementById('deleteConfirmOverlay').close(); }
+    function submitDeleteModal() { document.getElementById('deleteSlideForm').requestSubmit(); }
 
     function createPlaceholderDataUrl(backgroundColor, label) {
         var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920">'
@@ -825,7 +301,14 @@
         var typeSelect = document.getElementById('typeSelect');
 
         if (!afbeeldingPreview) return;
+        var zoom = document.getElementById('zoomPreview');
+        zoom.disabled = true;
+        afbeeldingPreview.onload = function () {
+            zoom.disabled = afbeeldingPreview.src.startsWith('data:');
+        };
+        afbeeldingPreview.onerror = null;
 
+        if (afbeeldingPreview.dataset.objectUrl) { URL.revokeObjectURL(afbeeldingPreview.dataset.objectUrl); delete afbeeldingPreview.dataset.objectUrl; }
         var isVrijeSlide = typeSelect && typeSelect.value === 'vrije-slide';
 
         if (isVrijeSlide && vrijeSlideUploadInput && vrijeSlideUploadInput.files && vrijeSlideUploadInput.files.length > 0) {
@@ -840,7 +323,8 @@
 
             if (file.type && file.type.indexOf('image/') === 0) {
                 afbeeldingPreview.onerror = null;
-                afbeeldingPreview.src = URL.createObjectURL(file);
+                afbeeldingPreview.dataset.objectUrl = URL.createObjectURL(file);
+                afbeeldingPreview.src = afbeeldingPreview.dataset.objectUrl;
                 return;
             }
 
@@ -903,6 +387,12 @@
 
         var isHypotheek = typeSelect.value === 'hypotheek';
         var isVrijeSlide = typeSelect.value === 'vrije-slide';
+        document.getElementById('slideContent').hidden = isHypotheek;
+        document.getElementById('contentHeading').textContent = isVrijeSlide ? 'Vrije slide · titel en bestand' : 'Slide-inhoud';
+        document.getElementById('mediaHeading').hidden = isVrijeSlide;
+        titelField.classList.toggle('w-100', isVrijeSlide);
+        extraWrapper.querySelector('label').textContent = isVrijeSlide ? 'Interne notitie (alleen in beheer)' : 'Extra tekst';
+        extraWrapper.querySelector('textarea').placeholder = isVrijeSlide ? 'Optionele toelichting voor medewerkers' : 'Beschrijving voor Reliplan';
         var dfeOption = bedrijfSelect.querySelector('option[value="De Financiële Experts"]');
 
         if (dfeOption) {
@@ -953,38 +443,11 @@
         }
 
         if (extraWrapper) {
-            extraWrapper.style.display = (!isHypotheek && !isVrijeSlide && bedrijfSelect.value === 'Reliplan') ? '' : 'none';
+            extraWrapper.style.display = (isVrijeSlide || (!isHypotheek && bedrijfSelect.value === 'Reliplan')) ? '' : 'none';
         }
     }
 
-    // Generate per document: duplicated tabs can inherit sessionStorage from their opener.
-    // getRandomValues also works on plain HTTP LAN origins, unlike randomUUID.
-    const adminSessionId = Array.from(crypto.getRandomValues(new Uint8Array(16)),
-        value => value.toString(16).padStart(2, '0')).join('');
-    try { sessionStorage.setItem('signage.adminSessionId', adminSessionId); }
-    catch { /* Keep the identity in memory when browser storage is unavailable. */ }
-
-    function pingAdminStatus() {
-        fetch('/api/admin/ping?sessionId=' + adminSessionId, { method: 'POST', keepalive: true })
-            .catch(function () {
-                // If the ping fails, the preview will automatically return to the normal slides after the timeout.
-            });
-    }
-
-    function clearAdminStatus() {
-        fetch('/api/admin/clear?sessionId=' + adminSessionId, { method: 'POST', keepalive: true })
-            .catch(function () {
-                // No user action is needed if clearing fails; the timeout still clears the active status.
-            });
-    }
-
     document.addEventListener('DOMContentLoaded', function () {
-        pingAdminStatus();
-        setInterval(pingAdminStatus, 5000);
-
-        window.addEventListener('pagehide', clearAdminStatus);
-        window.addEventListener('pageshow', pingAdminStatus); // Also restore presence after back/forward cache.
-
         toggleEnergieLabelField();
         toggleTypeFields();
         updateAfbeeldingPreview();
@@ -1014,3 +477,8 @@
         }
     });
 </script>
+@section Scripts {
+<script src="~/js/admin-session.js" asp-append-version="true"></script>
+<script src="~/js/dashboard.js" asp-append-version="true"></script>
+<script src="~/js/help-center.js" asp-append-version="true"></script>
+}

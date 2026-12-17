@@ -1,0 +1,8 @@
+@page
+@{
+    ViewData["Title"] = "Beheervoorbeeld";
+    Response.Headers.CacheControl = "no-store";
+    Response.Headers.ContentSecurityPolicy = "frame-ancestors 'self'";
+}
+<partial name="_Screen" model="true" />
+<script src="~/js/admin-session.js" asp-append-version="true"></script>

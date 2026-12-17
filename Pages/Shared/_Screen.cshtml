@@ -1,0 +1,51 @@
+@model bool
+@{
+    var player = Model ? "/Beheervoorbeeld/speler" : "/preview/index.html";
+    var title = Model ? "Beheervoorbeeld" : "Openbaar kantoorscherm";
+}
+<div class="page-heading">
+    <div><h1>@title</h1>
+        <p class="text-muted">@(Model ? "Alleen op deze computer · Opgeslagen actieve slides, ook tijdens onderhoud." : "Weergave voor bezoekers · Tijdens beheer verschijnt het welkomstscherm.")</p>
+    </div>
+    <a href="/?view=slides" class="btn btn-primary">Slides beheren</a>
+</div>
+<div class="live-layout">
+    <section class="panel">
+        <div class="panel-heading"><h2>@(Model ? "Lokale voorbeeldweergave" : "Kantoorscherm")</h2><span class="count-label">1080 × 1920 · 9:16</span></div>
+        <div id="previewStage" class="live-stage"><div id="previewViewport" class="live-viewport">
+            <iframe id="previewFrame" class="live-iframe" src="@player?v=@DateTimeOffset.UtcNow.ToUnixTimeSeconds()" title="@title"></iframe>
+        </div></div>
+    </section>
+    <aside class="panel live-info"><div class="panel-body">
+        @if (Model)
+        {
+            <h2>Controleren tijdens onderhoud</h2>
+            <p>Dit venster houdt de beheersessie actief. Bezoekers zien het welkomstscherm totdat alle beheervensters en voorbeelden gesloten zijn.</p>
+            <p>Sla wijzigingen eerst op. Het voorbeeld controleert de slidelijst elke 3 seconden.</p>
+            <a href="/Live" target="_blank" rel="noopener" class="btn btn-outline-secondary">Kantoorscherm openen ↗</a>
+        }
+        else
+        {
+            <h2>Onderhoud en afspelen</h2>
+            <p>De actieve slides hervatten vanzelf zodra alle beheersessies zijn beëindigd. Dit kan ongeveer 20 seconden duren.</p>
+            <a href="/preview/index.html" class="btn btn-outline-secondary">Speler zonder navigatie</a>
+        }
+        <a href="/?view=help" class="d-block mt-3">Hulp bij de schermweergave</a>
+    </div></aside>
+</div>
+<script>
+    function fitPreviewFrame() {
+        var stage = document.getElementById('previewStage');
+        var frame = document.getElementById('previewFrame');
+        var viewport = document.getElementById('previewViewport');
+        var padding = parseFloat(getComputedStyle(stage).paddingLeft) * 2;
+        var scale = Math.min((stage.clientWidth - padding) / 1080, Math.max(420, window.innerHeight * .74) / 1920);
+        if (!isFinite(scale) || scale <= 0) return;
+        frame.style.transform = 'scale(' + scale + ')';
+        viewport.style.width = (1080 * scale) + 'px';
+        viewport.style.height = (1920 * scale) + 'px';
+    }
+    window.addEventListener('resize', fitPreviewFrame);
+    new ResizeObserver(fitPreviewFrame).observe(document.getElementById('previewStage'));
+    fitPreviewFrame();
+</script>

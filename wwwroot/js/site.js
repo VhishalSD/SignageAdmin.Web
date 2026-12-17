@@ -1,4 +1,10 @@
-﻿// Please see documentation at https://learn.microsoft.com/aspnet/core/client-side/bundling-and-minification
-// for details on configuring this project to bundle and minify static web assets.
-
-// Write your JavaScript code.
+(() => {
+    const view = location.pathname.toLowerCase().startsWith('/beheervoorbeeld') ? 'preview' : location.pathname.toLowerCase().startsWith('/live') ? 'live' : new URLSearchParams(location.search).get('view') || 'overview';
+    document.querySelectorAll('[data-nav]').forEach(link => {
+        const active = link.dataset.nav === view;
+        link.classList.toggle('active', active);
+        if (active) link.setAttribute('aria-current', 'page');
+    });
+    const breadcrumb = document.getElementById('breadcrumb');
+    if (breadcrumb) breadcrumb.textContent = document.querySelector('[data-nav].active')?.textContent.trim() || 'Werkruimte';
+})();

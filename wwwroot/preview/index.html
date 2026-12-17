@@ -1316,8 +1316,10 @@
         document.getElementById('vge-weather').textContent = msg;
     }
 
-    checkAdminStatus();
-    setInterval(checkAdminStatus, 3000);
+    if (location.pathname.toLowerCase() !== '/beheervoorbeeld/speler') {
+        checkAdminStatus();
+        setInterval(checkAdminStatus, 3000);
+    }
     updateWeather();
     setInterval(updateWeather, 1800000);
 

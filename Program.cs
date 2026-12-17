@@ -91,6 +91,14 @@ app.UseRouting();
 app.MapRazorPages()
     .WithStaticAssets();
 
+// Both preview routes are restricted to loopback by LocalAdminAccess.
+app.MapGet("/Beheervoorbeeld/speler", (HttpResponse response) =>
+{
+    response.Headers.CacheControl = "no-store";
+    response.Headers.ContentSecurityPolicy = "frame-ancestors 'self'";
+    return Results.File(Path.Combine(webRootPath, "preview", "index.html"), "text/html; charset=utf-8");
+});
+
 app.MapGet("/api/admin/status", (AdminSessions sessions, HttpResponse response) =>
 {
     response.Headers.CacheControl = "no-store";
