@@ -23,8 +23,11 @@ function log(event, fields = {}) {
         process.exit(1);
     }, 7*60000);
 }
+// Playwright drops the protocol object before emitting close. Keep the native
+// process handle from launch for exit checks, including unattended updates.
+const processes = new WeakMap();
 async function closeDesktop(app) {
-    const child=app.process();
+    const child=processes.get(app);
     if(child.exitCode!==null) return;
     let timer;
     try {
@@ -96,7 +99,9 @@ const status=()=>read('/Updates?handler=Status');
 async function launch() {
     log('launching');
     const app=await _electron.launch({executablePath:exe,cwd:target,timeout:60000});
-    app.on('close',()=>writeEvent('electron-closed',{pid:app.process().pid}));
+    const child=app.process();
+    processes.set(app,child);
+    child.once('exit',(code,signal)=>writeEvent('electron-closed',{pid:child.pid,code,signal}));
     const main=await app.firstWindow({timeout:60000});
     watch(main,'electron');
     await main.locator('[data-nav=updates]').waitFor();
@@ -212,8 +217,9 @@ run(async()=>{
         const start=Date.now();
         await waitFor('approval-rechecked',()=>feed.checks>checks,120);
         assert(Date.now()-start>=55000,'Te vroeg geïnstalleerd');
-        await waitFor('old-host-exited',()=>app.process().exitCode!==null);
-        assert.equal(app.process().exitCode,0);
+        const oldHost=processes.get(app);
+        await waitFor('old-host-exited',()=>oldHost.exitCode!==null);
+        assert.equal(oldHost.exitCode,0);
         app=null;
         const final=await waitFor('restart-confirmed',async()=>{
             const s=await status();

@@ -50,7 +50,10 @@ function Check-Data([string]$Stage, [string]$Path = $root) {
 }
 function Install([string]$File, [string]$Expected) {
     $process = Start-Process -FilePath $File -ArgumentList "/S" -PassThru
-    if (!$process.WaitForExit(300000) -or $process.ExitCode -ne 0) { throw "NSIS failed for $Expected" }
+    if (!$process.WaitForExit(300000)) { throw "NSIS timeout for $Expected after 300 seconds" }
+    if ($process.ExitCode -ne 0) {
+        throw "NSIS failed for $Expected with exit code $($process.ExitCode), stage $($steps.Count), installer SHA-256 $(Hash $File)"
+    }
     $locations = @(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' |
         Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -like 'Signage Beheer*' } |
         Select-Object DisplayName,DisplayVersion,UninstallString)
