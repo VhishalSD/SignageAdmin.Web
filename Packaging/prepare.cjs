@@ -43,7 +43,21 @@ if (tools) {
         !['^1.2.1', '2.4.0'].includes(pkg.dependencies['image-size'])) {
         throw Error('Review changed ElectronNET.Core host before updating image-size');
     }
-    fs.writeFileSync('main.js', updated);
+    let host = updated;
+    if (production) {
+        const bridge = "if (autoUpdater === undefined) autoUpdater = require('./api/autoUpdater')(socket);";
+        if (!host.includes(bridge) || !host.includes('customMain.onStartup(globalThis)'))
+            throw Error('Review ElectronNET update bridge');
+        // Only the signed provider may schedule an installer on Windows.
+        host = host.replace(bridge, "if (process.platform !== 'win32') " + bridge);
+        for (const file of ['custom_main.js', 'updates.cjs', 'release.cjs'])
+            fs.copyFileSync(path.join(__dirname, 'Updates', file), file);
+        const key = process.env.SIGNAGE_UPDATE_PUBLIC_KEY || '';
+        if (key) require('./Updates/release.cjs').publicKey(key);
+        else console.warn('Geen publieke updatesleutel. Automatische installatie uitgeschakeld.');
+        fs.writeFileSync('update-key.json', JSON.stringify(key));
+    }
+    fs.writeFileSync('main.js', host);
     pkg.dependencies['image-size'] = '2.4.0';
     pkg.overrides = { 'semver@7': '7.8.6' };
 }
@@ -59,6 +73,9 @@ npm('ls', ...selection, '--depth=0');
 npm('audit', ...selection, '--audit-level=low');
 if (!tools) {
     execFileSync(process.execPath, [path.join(__dirname, 'check-host.cjs'), process.cwd()], { stdio: 'inherit' });
+}
+if (production) {
+    execFileSync(process.execPath, [path.join(__dirname, 'Tests', 'updates.cjs'), process.cwd()], { stdio: 'inherit' });
 }
 if (mode === 'dev') {
     execFileSync(process.execPath, ['node_modules/electron/install.js'], { stdio: 'inherit' });

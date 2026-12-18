@@ -50,6 +50,7 @@ builder.Services.AddSingleton(storagePaths);
 builder.Services.AddSingleton<SlideService>();
 builder.Services.AddElectron();
 builder.Services.AddSingleton<AdminSessions>();
+builder.Services.AddSingleton<UpdateChannel>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<AdminSessions>());
 
 // Keep the public LAN player and the desktop window on the same fixed port.
@@ -80,6 +81,31 @@ _ = app.Services.GetRequiredService<SlideService>();
 
 // Guard all routes, including static files, before any request can be handled.
 app.UseMiddleware<LocalAdminAccess>();
+
+// Drain admin writes and prevent a new session between reservation and shutdown.
+var updates = app.Services.GetRequiredService<UpdateChannel>();
+app.Use(async (context, next) =>
+{
+    if (HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method)
+        || context.Request.Path == "/internal/update-host")
+    {
+        await next(context);
+        return;
+    }
+    if (!updates.EnterWrite())
+    {
+        context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+        return;
+    }
+    try { await next(context); }
+    finally { updates.LeaveWrite(); }
+});
+app.MapPost("/internal/update-host", async (HttpRequest request, AdminSessions sessions) =>
+{
+    if (!updates.Authorized(request)) return Results.NotFound();
+    var state = await request.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+    return updates.Exchange(state, request.Query["install"] == "1", sessions);
+});
 
 if (!app.Environment.IsDevelopment())
 {

@@ -100,3 +100,104 @@ fictieve gegevens. De Windows-workflow test daarnaast op een schone GitHub-runne
 een echte stille installatie en herinstallatie met de nieuwe installer, een conflict,
 ongeldige JSON, migratie en herstel. De tests vervangen geen interactieve acceptatie
 en upgrades vanaf de echte 1.0.0- en 1.1.0-installers.
+
+## Software-updates voor Windows x64
+
+De eerste installatie moet via een vertrouwd kanaal worden verkregen en gecontroleerd.
+De updatefunctie vertrouwt op de ingebouwde publieke sleutel, de lokale applicatie
+en het Windows-account. Zij geeft geen Windows-uitgeverscertificaat en beschermt
+niet tegen vervanging van de geïnstalleerde applicatie door een lokale aanvaller.
+
+### Sleutelbeheer en goedkeuring
+
+1. Laat een bevoegde beheerder een Ed25519-sleutelpaar maken op een afzonderlijk
+   ondertekeningssysteem. Bewaar de privésleutel en herstelkopie uitsluitend daar.
+   Exporteer de publieke sleutel als SPKI DER in base64 op één regel. Controleer
+   de vingerafdruk onafhankelijk en stel de publieke waarde vóór de eerste build
+   in als GitHub Actions-repositoryvariabele `SIGNAGE_UPDATE_PUBLIC_KEY` of als
+   gelijknamige lokale buildvariabele. Bescherm wijzigingsrechten op de build en
+   variabele. Zonder sleutel is installatie via de updater uitgeschakeld. Een
+   ongeldige sleutel breekt de build af. Gebruik aparte sleutels voor tests.
+2. Bouw via de bestaande procedure. Controleer de SHA-256 van het Windows-artifact,
+   productnaam en bestandsversie en voer alle Windows-acceptatietests uit. Bewaar
+   de vorige gecontroleerde installer en bijbehorende controlesom apart. Werk
+   voor de volgende stappen in een lege map buiten het project. De versie hieronder
+   is fictief. Gebruik nooit testbestanden voor een openbare release.
+3. Maak met `node <project>/Packaging/approve-update.cjs prepare 1.2.91 <installer.exe> <tekstbestand>`
+   een leesbaar approval.json. Controleer versie, product, tekst, bestandsgrootte,
+   SHA-512 en geldigheidsduur van 30 dagen. Teken uitsluitend na goedkeuring de
+   exacte bytes van dit bestand met Ed25519. Sla de ruwe 64 bytes op als approval.sig.
+   Bijvoorbeeld met OpenSSL 3 op het offline systeem via
+   `openssl pkeyutl -sign -rawin -inkey <sleutelpad> -in approval.json -out approval.sig`.
+4. Gebruik dezelfde publieke variabele en voer
+   `node <project>/Packaging/approve-update.cjs seal 1.2.91 <installer.exe>` uit.
+   Dit controleert de handtekening en het bestand nogmaals. Bij een later
+   geautoriseerde stabiele GitHub Release met tag `v1.2.91` horen exact de assets
+   `signage-update.json` en `Signage-Beheer-Setup-1.2.91.exe`. De naam van het
+   downloadbestand bevat streepjes. De bestandsbytes moeten gelijk blijven.
+   De build publiceert niets. Het openbare kanaal gebruikt uitsluitend
+   VhishalSD/SignageAdmin.Web en de laatste stabiele release.
+5. Vernieuw de goedkeuring vóór het verstrijken als oudere installaties nog
+   moeten kunnen bijwerken. Een ondertekend manifest kan tot de vervaldatum
+   opnieuw aangeboden worden. De client weigert dezelfde en oudere versies.
+   Voor sleutelrotatie moet een met de oude sleutel goedgekeurde overgangsversie
+   de nieuwe publieke sleutel bevatten. Bij vermoeden van sleutelverlies of
+   compromittering is een nieuwe, onafhankelijk geverifieerde installatie vereist.
+
+### Planning en herstel
+
+De Windows-host controleert bij starten en elke zes uur, na fouten na een uur.
+De planning gebruikt de lokale Windows-klok. Laat de app actief in het systeemvak.
+Tussen 02.00 en 05.00 uur volgt na minstens een minuut zonder beheervenster of
+actieve sessie een nieuwe online goedkeuringscontrole. De server blokkeert nieuwe
+schrijfacties bij de laatste reservering. De hulpapp houdt de geverifieerde
+installer vergrendeld. De stille NSIS-installatie gebruikt de gewone back-up-
+en migratiecontroles. De herstart opent alleen het systeemvak. Het bestaande
+kantoorscherm blijft de slidelijst opvragen en hervat zodra de backend terug is.
+
+Bij een download- of verificatiefout blijft de toepassing draaien. Na een
+mislukte installatie probeert de hulpapp de aanwezige toepassing te hervatten
+als de opslag vrijgegeven is. Een onbevestigde versie wordt geblokkeerd.
+Bekijk de updategeschiedenis en de foutbestanden onder Signage Beheer Backups.
+Bij een onderbroken migratie of ontbrekende installatie volgt geen blinde
+overschrijving. Gebruik de gecontroleerde herstelstappen hierboven, inclusief
+verificatie van de juiste back-up en de bewaarde installer. Herstel een
+geblokkeerde versie alleen handmatig na onderzoek of gebruik een nieuwere
+goedgekeurde versie. Bewaar de map met back-ups en het updatejournaal.
+
+### Validatie buiten productie
+
+De productiebouw voert `Packaging/Tests/updates.cjs` uit met electron-updater,
+tijdelijke Ed25519-sleutels en fictieve versies. Controleer daarnaast op een
+wegwerp-Windowsprofiel twee afzonderlijke builds met een afzonderlijke testsleutel
+en gesimuleerde GitHub-antwoorden in een testharnas. Test een open beheervenster,
+nieuwe sessie tijdens goedkeuring, beschadigde download, netwerkuitval, geweigerde
+back-up, onderbroken installatie, herstel en herstart met actieve slideshow.
+Controleer hashes van fictieve uploads en slides vóór en na elke stap en bevestig
+dat afsluiten via het systeemvak buiten het venster geen installatie start.
+
+### Geautomatiseerde Windows-updateproef
+
+De workflow `update-cycle.yml` start alleen bij een push naar
+`migration/dotnet10-electron-core`. De proef vereist een schone GitHub-hosted
+Windows x64-runner en weigert een bestaand installatie-, gegevens- of back-uppad.
+Twee wegwerpkopieën doorlopen de gewone Windows-build met alle audits en
+integriteitscontroles. De kopieën bevatten versie 1.2.90 en 1.2.91 en een lokale
+HTTP-testbron op 127.0.0.1 met dezelfde paden als GitHub Releases. De echte
+GitHub-dienst, TLS en redirects worden hiermee niet getest. De toepassingscode
+heeft geen instelbare testbron. De privésleutel bestaat alleen in het geheugen
+van de test. De testinstallers worden niet als artifact gepubliceerd.
+
+De proef controleert een geweigerde NSIS-upgrade, een valse handtekening,
+een gewijzigd bestand en een geldige download. De tijdelijke runner wisselt
+van tijdzone zodat dezelfde kantoorurencontrole overdag en 's nachts wordt
+getest. De proef laat de wachttijd en sessiecontrole intact. Na de automatische
+upgrade vergelijkt de test de originele bestanden met de back-up en de actieve
+opslag. Het kantoorscherm blijft open tijdens de herstart. Tot slot wijzigt de
+proef een fictieve upload en herstelt deze met SignageGuard. De uitgangstijdzone
+wordt teruggezet bij het afsluiten van de proef.
+
+Controleer in het artifact de buildlogs, events.jsonl, summary.json, de
+updategeschiedenis en de screenshots van de uitgevoerde stappen. Als een stap
+mislukt, geeft het log de laatst uitgevoerde controle aan. Een groene lokale
+browsertest vervangt de daadwerkelijke Windows-proef niet.

@@ -11,7 +11,7 @@
     let demo = [], lastAction = '', positioning = false, focusBefore = null, docked = false;
     const tutorials = [
         {id:'intro', icon:'grid', title:'Wegwijs in het dashboard', description:'Ontdek je werkruimte, je slides en de hulp die altijd klaarstaat.', minutes:2, steps:[
-            {target:'.main-navigation', title:'Navigatie', text:'Via deze navigatie ga je naar het overzicht, je slides, het beheervoorbeeld en het kantoorscherm en dit helpcentrum.', example:'Overzicht → Slides beheren → Beheervoorbeeld → Openbaar kantoorscherm → Help', view:'overview'},
+            {target:'.main-navigation', title:'Navigatie', text:'Via deze navigatie ga je naar het overzicht, je slides, het beheervoorbeeld en het kantoorscherm, Software-updates en dit helpcentrum.', example:'Overzicht → Slides beheren → Beheervoorbeeld → Openbaar kantoorscherm → Software-updates → Help', view:'overview'},
             {target:'#overviewStats', title:'In één oogopslag bijgepraat', text:'Hier zie je hoeveel slides je hebt, hoeveel er actief zijn en hoe lang één volledige ronde duurt.', example:'Een slide van 10 sec + een slide van 15 sec = een ronde van 25 sec.', view:'overview'},
             {target:'#slideFilters', title:'Vind snel wat je zoekt', text:'Probeer “Oefenpand” in het zoekveld. Gebruik het bedrijfsfilter om alleen het aanbod van één bedrijf te zien.', example:'Zoeken: Oefenpand · Bedrijf: Reliplan', action:'search', view:'slides'},
             {target:'#statusTabs', title:'Actief of bewaard voor later', text:'Klik op Inactief om slides te vinden die nog niet op het scherm staan. Alle slides toont de complete volgorde.', example:'Actief = zichtbaar op het scherm\nInactief = bewaard, maar verborgen', action:'tab'},
@@ -63,6 +63,16 @@
             {target:'#slideRows .row-actions',title:'Kies de prullenbak',text:'Klik op de prullenbak bij de eerste oefenslide. Verwijderen vraagt altijd eerst om bevestiging.',example:'Wil je een slide bewaren voor later? Gebruik dan deactiveren.',action:'delete-open',view:'slides'},
             {target:'#practiceDelete',title:'Bevestig de oefenhandeling',text:'Klik op Verwijderen. Alleen de oefenslide verdwijnt. Bij een echte slide is deze actie definitief.',example:'Annuleren sluit de bevestiging zonder iets te verwijderen.',action:'delete'},
             {target:'#slideRows',title:'Controleer het overzicht',text:'De oefenslide is uit de lijst. Je echte slides zijn onaangeraakt en komen terug zodra je deze tutorial verlaat.',example:'Je kunt altijd opnieuw beginnen om de oefening te herhalen.'}
+        ]},
+        {id:'updates',icon:'update',title:'Software-updates oefenen',description:'Controleer een versie en ontdek hoe planning, back-ups en herstel werken.',minutes:4,steps:[
+            {target:'#updateVersions',title:'Welke versie gebruik je?',text:'Geïnstalleerd is de versie op deze computer. De app zoekt bij de start en elke zes uur naar goedgekeurde updates. Hier oefen je met verzonnen versies.',example:'1.2.90 staat op de computer. Een streepje betekent dat er nog geen nieuwe versie wordt getoond.'},
+            {target:'#practiceCheck',title:'Controleer zelf',text:'Klik op Nu controleren. In deze oefening verandert alleen het voorbeeld. Er gaat geen verzoek naar de updateserver.',example:'In de echte app kun je na een minuut opnieuw controleren.',action:'check-update'},
+            {target:'#updateTransfer',title:'Werk rustig verder',text:'Een nieuwe versie wordt op de achtergrond gedownload. Lees onder Release-informatie wat er verandert. Bij 100% wordt het bestand gecontroleerd.',example:'65% gedownload · versie 1.2.91'},
+            {target:'#updateWindow',title:'Laat de app aan',text:'Sluit alle beheervensters en voorbeelden. Laat de app in het systeemvak draaien. De installatie wacht minimaal een minuut zonder beheer en start alleen in het nachtvenster.',example:'Om 03.00 uur met een open beheerpagina blijft de update wachten.'},
+            {target:'#updateBackup',title:'Je gegevens blijven bewaard',text:'De app controleert eerst een kopie van je slides en uploads. Lukt dat niet, dan stopt de installatie. Laat de back-upmap intact.',example:'Na een geslaagde installatie start de app opnieuw en gaat de slideshow verder.'},
+            {target:'#updateHistory',title:'Controleer het resultaat',text:'Lees de nieuwste melding en vergelijk het versienummer. In dit voorbeeld is een bestand afgekeurd. De oude versie blijft draaien.',example:'Bij een tijdelijke netwerkfout probeert de app het na een uur opnieuw.'},
+            {target:'#practiceChoice',title:'Reageer op een fout',text:'De controle keurt een bestand af. Kies hieronder wat je doet. Beide keuzes zijn alleen een oefening.',example:'Noteer de versie en de fout. Laat herstel van de gecontroleerde back-up over aan je beheerder.',action:'report-update'},
+            {target:'#updateHistory',title:'Controleer na herstel',text:'In dit voorbeeld heeft de beheerder het probleem opgelost. Lees de bevestiging, controleer de versie en bekijk je slides in het beheervoorbeeld.',example:'Versie 1.2.91 geïnstalleerd en opnieuw gestart.'}
         ]},
         {id:'live',icon:'screen',title:'De liveweergave controleren',description:'Begrijp het staande scherm, de welkomstmelding en het verversen.',minutes:2,steps:[
             {target:'[data-nav="live"]',title:'Hier open je het scherm',text:'Het openbare kantoorscherm toont tijdens beheer de welkomstmelding. Kies Beheervoorbeeld om de actieve slides lokaal te controleren. Tijdens deze oefening blijven we veilig in het helpcentrum.',example:'De liveweergave gebruikt dezelfde actieve slides als de speler.',view:'slides'},
@@ -136,6 +146,37 @@
         dashboard.resetFilters();demoRows();
         showStep();
     }
+    function updateExercise(found = stepIndex >= 2) {
+        dashboard.showView('help');
+        $('helpCenter').hidden=true;
+        $('practiceUpdates').hidden=false;
+        $('practiceCheck').disabled=stepIndex!==1 || found;
+        $('installed').textContent=stepIndex===7?'1.2.91':'1.2.90';
+        $('available').textContent=found && stepIndex!==7?'1.2.91':'—';
+        $('checked').textContent=found?'Vandaag, 02.15':'—';
+        $('releaseNotes').textContent=found?'Verbeterde weergave van foto’s.':'Nog geen informatie.';
+        $('download').hidden=!found || stepIndex===7;
+        $('download').value=stepIndex>=3?100:65;
+        $('percent').textContent=$('download').hidden?'':$('download').value+'% gedownload';
+        const message=stepIndex===7?'Versie 1.2.91 geïnstalleerd en opnieuw gestart.':stepIndex>=5?'Bestand afgekeurd. Installatie gestopt.':stepIndex>=3?'Wacht op installatie.':found?'Download gestart.':'Controle gepland.';
+        $('updateMessage').textContent=message;
+        const row=document.createElement('li');
+        row.className='list-group-item';row.textContent=message;
+        $('updateHistory').replaceChildren(row);
+        $('practiceChoice').hidden=stepIndex!==6;
+        $('practiceAdvice').textContent='';
+        $('practiceUpdates').querySelectorAll('details').forEach(el=>el.open=false);
+    }
+    $('practiceCheck').onclick=()=>{
+        if(current()?.action!=='check-update')return;
+        lastAction='check-update';updateExercise(true);refreshReady();
+    };
+    $('practiceIgnore').onclick=()=>{
+        lastAction='';$('practiceAdvice').textContent='Dat is onveilig. Laat het afgekeurde bestand staan en vraag hulp.';refreshReady();
+    };
+    $('practiceReport').onclick=()=>{
+        lastAction='report-update';$('practiceAdvice').textContent='Goed gekozen. Je back-up blijft intact. Er is geen bericht verstuurd.';refreshReady();
+    };
     function current() {return active?.steps[stepIndex];}
     function showStep() {
         lastAction='';
@@ -148,6 +189,7 @@
         if(active.id==='create' && stepIndex>=2){form.elements.Bedrijf.value='Reliplan';toggleTypeFields();}
         if(active.id==='company' && stepIndex>=1){form.elements.Bedrijf.value='Vastgoed Experts';toggleTypeFields();}
         if(active.id==='delete' && stepIndex===1)createDeletePrompt(demo[0]?.id);
+        if(active.id==='updates')updateExercise();
         if(step.live)createLivePreview();
         if(step.sample){const button=document.createElement('button');button.id='practiceSample';button.type='button';button.className='btn btn-outline-secondary btn-sm mt-2';button.textContent='Voorbeeldafbeelding gebruiken';button.addEventListener('click',sampleUpload);$('vrijeSlideUploadWrapper').append(button);}
         $('tourSpotlight').hidden=false;$('tourCard').hidden=false;
@@ -230,6 +272,7 @@
     function finish(completed=false) {
         if(!active)return;
         remember(completed?(skipped.size?'reviewed':'completed'):'paused');
+        $('practiceUpdates').hidden=true;
         active=null;
         document.body.classList.remove('tutorial-running');
         $('tourCard').hidden=true;$('tourSpotlight').hidden=true;$('practiceBanner').hidden=true;
@@ -296,4 +339,8 @@
     $('dismissWelcome').onclick=()=>{$('welcomeHint').hidden=true;try{localStorage.setItem('signage.help.welcome','seen');}catch{}};
     document.querySelector('#welcomeHint [data-start-tour]').addEventListener('click',()=>{try{localStorage.setItem('signage.help.welcome','seen');}catch{}});
     renderCards();
+    if(dashboard.view==='help' && new URLSearchParams(location.search).get('tutorial')==='updates'){
+        history.replaceState(null,'','/?view=help');
+        window.SignageHelp.start('updates');
+    }
 })();

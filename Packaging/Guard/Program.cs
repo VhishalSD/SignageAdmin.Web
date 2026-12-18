@@ -7,6 +7,8 @@ var store = new UpgradeStore(local);
 try
 {
     if (!Path.IsPathFullyQualified(local)) throw new IOException("Geen lokale gebruikersmap");
+    if (args is ["supervise", var pid, var installer, var digest])
+        return UpdateRunner.Run(store, pid, installer, digest);
     using var lease = store.Lock();
     if (Process.GetProcessesByName("SignageAdmin.Web").Length > 0)
         throw new IOException("Sluit Signage Beheer volledig af.");

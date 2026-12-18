@@ -4,6 +4,10 @@
     <div id="tutorialCards" class="tutorial-grid"></div>
     <div class="help-section-heading"><div><h2>Veelgestelde vragen</h2><p>Een snel antwoord, zonder technische woorden.</p></div></div>
     <div class="faq-list" id="faqList">
+        <details><summary>Hoe controleer ik op software-updates?</summary><p>Kies Software-updates en Nu controleren. De app controleert ook bij het starten en elke zes uur. Je kunt tijdens het downloaden doorwerken.</p></details>
+        <details><summary>Waarom staat een update op 100% zonder installatie?</summary><p>Sluit alle beheervensters en laat de app in het systeemvak draaien. Tussen 02.00 en 05.00 uur kan de installatie beginnen na minstens één minuut zonder beheer.</p></details>
+        <details><summary>Blijven mijn slides en uploads bewaard bij een update?</summary><p>De installatie controleert eerst een back-up. Bij een onvolledige kopie stopt de installatie. Controleer na de herstart de updategeschiedenis en het beheervoorbeeld.</p></details>
+        <details><summary>Wat doe ik als een software-update mislukt?</summary><p>Noteer versie en melding. Bij verbindingsproblemen probeert de app het na een uur opnieuw. Bij een geblokkeerde versie vraag je de beheerder om hulp. Verwijder geen back-ups en start geen los gedownloade installer.</p></details>
         <details><summary>Hoe controleer ik slides tijdens onderhoud?</summary><p>Open Beheervoorbeeld op de beheercomputer. Je ziet de opgeslagen actieve slides in een apart venster. Het openbare kantoorscherm blijft het welkomstscherm tonen zolang beheer of het voorbeeld open is.</p></details>
         <details><summary>Waarom zie ik “Welkom bij” op het scherm tijdens het beheren?</summary><p>Zolang het beheerscherm open is, toont de speler een welkomstscherm. Zo zien bezoekers geen tussentijdse wijzigingen. Sluit alle beheertabbladen en beheervoorbeelden om de openbare weergave te hervatten. De slides hervatten automatisch; dit kan maximaal ongeveer 20 seconden duren.</p></details>
         <details><summary>Wat is het verschil tussen actief, inactief en verwijderen?</summary><p>Een actieve slide doet mee in de schermweergave. Een inactieve slide blijft bewaard, maar is niet zichtbaar. Je kunt deze later weer activeren. Verwijderen haalt de slide definitief uit het overzicht. Gebruik deactiveren als je twijfelt.</p></details>
@@ -29,4 +33,19 @@
     <progress id="tourProgress" max="100" value="0" aria-label="Tutorialvoortgang"></progress>
     <div class="tour-actions"><button type="button" class="btn btn-outline-secondary btn-sm" id="tourPrevious">Vorige</button><button type="button" class="btn btn-outline-secondary btn-sm" id="tourPause">Pauzeren</button><button type="button" class="btn btn-primary btn-sm" id="tourNext">Volgende</button></div>
     <div class="tour-secondary"><button type="button" id="tourSkip">Stap overslaan</button><button type="button" id="tourRestart">Opnieuw starten</button><button type="button" id="tourStop">Stoppen</button></div>
+</section>
+
+<section id="practiceUpdates" hidden>
+    <div class="page-heading"><h2>Software-updates · Oefening</h2>
+        <button type="button" class="btn btn-primary" id="practiceCheck">Nu controleren</button>
+    </div>
+    <partial name="_UpdatePanels" />
+    <div class="panel mt-3 p-3" id="practiceChoice">
+        <h3 class="h6">Wat doe je bij een ongeldige update?</h3>
+        <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-outline-secondary" id="practiceIgnore">Zelf opnieuw installeren</button>
+            <button type="button" class="btn btn-outline-primary" id="practiceReport">Melding delen met beheerder</button>
+        </div>
+        <p role="status" id="practiceAdvice"></p>
+    </div>
 </section>

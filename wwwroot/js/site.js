@@ -1,5 +1,5 @@
 (() => {
-    const view = location.pathname.toLowerCase().startsWith('/beheervoorbeeld') ? 'preview' : location.pathname.toLowerCase().startsWith('/live') ? 'live' : new URLSearchParams(location.search).get('view') || 'overview';
+    const view = /^\/updates\/?$/i.test(location.pathname) ? 'updates' : location.pathname.toLowerCase().startsWith('/beheervoorbeeld') ? 'preview' : location.pathname.toLowerCase().startsWith('/live') ? 'live' : new URLSearchParams(location.search).get('view') || 'overview';
     document.querySelectorAll('[data-nav]').forEach(link => {
         const active = link.dataset.nav === view;
         link.classList.toggle('active', active);

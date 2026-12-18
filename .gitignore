@@ -10,3 +10,8 @@ node_modules/
 *.development-root
 *.exe
 *.blockmap
+
+# Offline update approval artifacts
+approval.json
+approval.sig
+signage-update.json

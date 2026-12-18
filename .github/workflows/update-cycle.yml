@@ -1,0 +1,41 @@
+name: Windows updateproef 1.2.90 naar 1.2.91
+on:
+  push:
+    branches: [migration/dotnet10-electron-core]
+permissions:
+  contents: read
+jobs:
+  update:
+    runs-on: windows-2025
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          dotnet-version: '10.0.405'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.x'
+          architecture: x64
+          package-manager-cache: false
+      - name: Controleer testafhankelijkheden
+        working-directory: Packaging/Tests/Practice
+        run: |
+          npm ci --ignore-scripts
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm audit --audit-level=low
+      - name: Bouw twee testversies en doorloop de volledige update
+        run: |
+          New-Item -ItemType Directory -Path results
+          dotnet new globaljson --sdk-version 10.0.405 --roll-forward disable
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node Packaging/Tests/UpdateCycle/windows.cjs
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: updateproef-${{ github.run_id }}-${{ github.run_attempt }}
+          path: results/
+          if-no-files-found: error
+          retention-days: 14

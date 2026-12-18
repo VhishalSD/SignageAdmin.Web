@@ -69,7 +69,9 @@ internal static class DesktopHost
                 new MenuItem { Label = "Afsluiten (stopt ook de player)", Click = () => Electron.App.Quit() }
             });
         await Electron.Tray.SetToolTip("Signage Beheer — backend actief");
-        await OpenWindowAsync();
+        // An unattended update must resume playback without opening a new admin session.
+        if (Environment.GetEnvironmentVariable("SIGNAGE_RESUME_PLAYER") != "1")
+            await OpenWindowAsync();
     }
 
     public static async Task ShowStartupErrorAsync(string message)

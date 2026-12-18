@@ -46,6 +46,8 @@ jobs:
         run: dotnet run --project Packaging/Tests/StorageTests.csproj -c Release
 
       - id: build
+        env:
+          SIGNAGE_UPDATE_PUBLIC_KEY: ${{ vars.SIGNAGE_UPDATE_PUBLIC_KEY }}
         name: Bouw NSIS met vergrendelde pakketten, audits en ASAR-controle
         shell: pwsh
         run: |

@@ -1,0 +1,16 @@
+@page
+@model UpdatesModel
+@{ ViewData["Title"] = "Software-updates"; }
+<div class="page-heading">
+    <div><h1>Software-updates</h1><p class="text-muted">Signage Beheer controleert elke zes uur op goedgekeurde versies.</p></div>
+    <div class="heading-actions">
+        <a class="btn btn-outline-secondary" href="/?view=help&amp;tutorial=updates">Veilig oefenen</a>
+        <form method="post" asp-page-handler="Check" id="checkUpdate">
+            <button type="submit" class="btn btn-primary" disabled>Nu controleren</button>
+        </form>
+    </div>
+</div>
+<p id="updateFeedback" role="status"></p>
+<partial name="_UpdatePanels" />
+<script src="~/js/admin-session.js" asp-append-version="true"></script>
+<script src="~/js/updates.js" asp-append-version="true"></script>

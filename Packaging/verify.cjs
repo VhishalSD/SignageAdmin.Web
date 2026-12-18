@@ -10,6 +10,10 @@ module.exports = function verify(root, resources) {
     for (const file of ['node_modules/electron-host-hook/index.js', 'node_modules/image-size/dist/cjs/fromFile.js']) {
         assert(files.includes('/' + file), file);
     }
+    for (const file of ['custom_main.js', 'updates.cjs', 'release.cjs'])
+        assert(asar.extractFile(archive, file).equals(fs.readFileSync(path.join(__dirname, 'Updates', file))));
+    assert.equal(JSON.parse(asar.extractFile(archive, 'update-key.json')), process.env.SIGNAGE_UPDATE_PUBLIC_KEY || '');
+    assert(fs.existsSync(path.join(resources, 'app-update.yml')));
     const lock = JSON.parse(fs.readFileSync(path.join(__dirname, 'host.lock')));
     for (const name of ['image-size', 'semver', 'electron-updater']) {
         const key = 'node_modules/' + name;
