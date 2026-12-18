@@ -48,24 +48,33 @@ try {
             foreach ($group in 'Signage Beheer','SignageAdmin.Web','chrome') {
                 $processes = @(Get-Process -Name $group -ErrorAction SilentlyContinue)
                 $cpu = 0.0
+                $totalSeconds = 0.0
                 $working = 0
                 $private = 0
                 foreach ($p in $processes) {
                     $key = "$group-$($p.Id)"
-                    $seconds = $p.CPU
+                    $seconds = $p.TotalProcessorTime.TotalSeconds
+                    $totalSeconds += $seconds
                     if ($samples.ContainsKey($key)) {
-                        $cpu += [Math]::Max(0, ($seconds - $samples[$key].cpu) * 100 / ($time - $samples[$key].time) / $cores)
+                        $cpu += [Math]::Max(0.0, ($seconds - $samples[$key].cpu) * 100 / ($time - $samples[$key].time) / $cores)
                     }
                     $samples[$key] = @{ cpu=$seconds; time=$time }
                     $working += $p.WorkingSet64
                     $private += $p.PrivateMemorySize64
                 }
                 [pscustomobject]@{utc=[DateTime]::UtcNow.ToString('o'); elapsed=[int]$time; group=$group; count=$processes.Count
-                    pids=($processes.Id -join ';'); cpuPercent=[Math]::Round($cpu,3); workingBytes=$working; privateBytes=$private
+                    pids=($processes.Id -join ';'); cpuSeconds=$totalSeconds; cpuPercent=[Math]::Round($cpu,6); workingBytes=$working; privateBytes=$private
                 } | Export-Csv results/resources.csv -Append -NoTypeInformation
             }
             if ($app.HasExited -or !(Get-Process SignageAdmin.Web -ErrorAction SilentlyContinue)) { throw 'Desktop or backend stopped' }
             [void]$test.WaitForExit(30000)
+        }
+        $rows = Import-Csv results/resources.csv
+        foreach ($group in 'Signage Beheer','SignageAdmin.Web','chrome') {
+            $data = @($rows | Where-Object { $_.group -eq $group -and [int]$_.count -gt 0 })
+            if ($data.Count -lt 235 -or !($data | Where-Object { [double]$_.cpuPercent -gt 0 })) {
+                throw "Incomplete resource measurements for $group"
+            }
         }
         if ($test.ExitCode -ne 0) { throw "Player check failed $($test.ExitCode)" }
     } else { throw 'Unknown test suite' }
