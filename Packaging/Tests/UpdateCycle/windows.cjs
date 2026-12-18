@@ -100,6 +100,8 @@ async function launch() {
     log('launching');
     const app=await _electron.launch({executablePath:exe,cwd:target,timeout:60000});
     const child=app.process();
+    const profile=await app.evaluate(({app})=>app.getPath('userData'));
+    app.profilePath=profile;
     processes.set(app,child);
     child.once('exit',(code,signal)=>writeEvent('electron-closed',{pid:child.pid,code,signal}));
     const main=await app.firstWindow({timeout:60000});
@@ -134,7 +136,7 @@ run(async()=>{
     for(const dir of [root,vault,target]) assert(!fs.existsSync(dir),'Testprofiel moet leeg zijn');
     const originalZone=execFileSync('tzutil.exe',['/g'],{encoding:'utf8'}).trim();
     const feed=await fixture(log);
-    let chrome,app;
+    let chrome,app,profile;
     try {
         const from=build('1.2.90',feed);
         const to=build('1.2.91',feed);
@@ -201,6 +203,7 @@ run(async()=>{
         await waitFor('daytime-exit',async()=>!(await status()));
         setHour(2);
         ({app,main}=await launch());
+        profile=app.profilePath;
         const session=await chrome.newPage();
         await session.goto(url+'/Updates');
         const player=await chrome.newPage();
@@ -259,6 +262,12 @@ run(async()=>{
         assert.deepEqual(hashes(root),before);
         return {versions:['1.2.90','1.2.91'],checks:feed.checks,downloads:feed.downloads,restored:true};
     } catch (error) {
+        if (profile) {
+            for(const name of ['updates.json','update-start.log']) {
+                const file=path.join(profile,name);
+                if(fs.existsSync(file)) fs.copyFileSync(file,path.join('results',name));
+            }
+        }
         log('cycle-error',{error:error.stack, status:await status()});
         throw error;
     } finally {

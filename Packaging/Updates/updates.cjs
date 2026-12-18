@@ -54,7 +54,7 @@ function restartConfirmed(target, version, result) {
     return target === version && result === '0';
 }
 
-async function start(app, secret) {
+async function start(app, secret, trace) {
     const {NsisUpdater} = require('electron-updater');
     const {BrowserWindow} = require('electron');
     const keyData = require('./update-key.json');
@@ -125,10 +125,15 @@ async function start(app, secret) {
         });
     }
 
+    let connected = false;
     async function tick() {
         if (stopping) return;
         try {
             const status = await exchange();
+            if (!connected) {
+                trace('connected');
+                connected = true;
+            }
             if (state.pending && !busy && !stopping) {
                 const target = state.pending;
                 state.pending = null;
@@ -164,11 +169,13 @@ async function start(app, secret) {
             }
         } catch (error) {
             idleSince = null;
+            if (!connected) trace('connection-error ' + (error.cause?.code || error.name));
             console.error('Updatekanaal', error.message);
         } finally {
             if (!stopping) setTimeout(tick, 3000);
         }
     }
+    trace('connecting');
     await tick();
 }
 module.exports = {start, validate, outsideHours, restartConfirmed};

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using SignageApp.Services;
 
@@ -6,6 +7,18 @@ using SignageApp.Services;
 // prepare/complete itself, so we must not hold guard.lock during installation.
 internal static class UpdateRunner
 {
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool SetStdHandle(int handle, IntPtr value);
+
+    // The hand-off pipes belong to the old Electron process. Never give the
+    // installer or the restarted GUI a console connected to a dead reader.
+    private static void DisconnectConsole()
+    {
+        foreach (var handle in new[] { -10, -11, -12 })
+            if (!SetStdHandle(handle, IntPtr.Zero))
+                throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+    }
+
     internal static int Run(UpgradeStore store, string pid, string installer, string digest)
     {
         using var parent = Process.GetProcessById(int.Parse(pid));
@@ -24,6 +37,7 @@ internal static class UpdateRunner
         Console.WriteLine("READY");
         Console.Out.Flush();
         if (Console.ReadLine() != "INSTALL") return 0;
+        DisconnectConsole();
         if (!parent.WaitForExit(60000)) throw new IOException("Afsluiten mislukt");
         var result = 23;
         try
