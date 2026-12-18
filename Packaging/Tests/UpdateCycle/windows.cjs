@@ -4,7 +4,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const {execFileSync,spawnSync} = require('node:child_process');
 const {createRequire} = require('node:module');
-const {fs, sleep, log, url, browser, watch, run} = require('../Practice/common.cjs');
+const {fs, sleep, log:writeEvent, url, browser, watch, run} = require('../Practice/common.cjs');
 const {_electron} = createRequire(require.resolve('../Practice/common.cjs'))('playwright-core');
 const fixture = require('./fixture.cjs');
 const tutorial = require('./ui.cjs');
@@ -12,6 +12,29 @@ const env = process.env;
 if (process.platform!=='win32' || process.arch!=='x64' || env.GITHUB_ACTIONS!=='true' ||
     env.RUNNER_ENVIRONMENT!=='github-hosted' || env.GITHUB_REF!=='refs/heads/migration/dotnet10-electron-core')
     throw Error('Alleen op de geïsoleerde Windows x64-runner van de migratiebranch.');
+// Keep completed assertions available to the artifact step even on a hung desktop.
+let watchdog;
+function log(event, fields = {}) {
+    writeEvent(event, fields);
+    clearTimeout(watchdog);
+    watchdog = setTimeout(() => {
+        writeEvent('timeout', {lastEvent:event, resources:process.getActiveResourcesInfo()});
+        fs.writeFileSync('results/summary.json', JSON.stringify({passed:false,timeoutAfter:event}));
+        process.exit(1);
+    }, 7*60000);
+}
+async function closeDesktop(app) {
+    const child=app.process();
+    if(child.exitCode!==null) return;
+    let timer;
+    try {
+        await Promise.race([app.close(),new Promise((_,reject)=>{
+            timer=setTimeout(()=>reject(Error('Electron afsluiten duurt langer dan 45 seconden')),45000);
+        })]);
+        await waitFor('desktop-exit',()=>child.exitCode!==null,15);
+        assert.equal(child.exitCode,0);
+    } finally { clearTimeout(timer); }
+}
 const root = path.join(env.LOCALAPPDATA,'Signage Beheer');
 const vault = root+' Backups';
 const target = path.join(env.LOCALAPPDATA,'Programs','Signage Beheer');
@@ -23,11 +46,12 @@ const ps = command=>execFileSync('powershell.exe',['-NoProfile','-NonInteractive
     "$ErrorActionPreference='Stop'; "+command],{encoding:'utf8'}).trim();
 
 function build(version,feed) {
+    log('building',{version});
     const dir=fs.mkdtempSync(path.join(env.RUNNER_TEMP,'sb-'));
     fixture.stage(dir,version,feed.url);
     const fd=fs.openSync('results/build-'+version+'.log','w');
     try {
-        execFileSync(process.execPath,['Packaging/windows-x64.cjs'],{cwd:dir,
+        execFileSync(process.execPath,['Packaging/windows-x64.cjs'],{cwd:dir,timeout:15*60000,
             env:{...env,SIGNAGE_UPDATE_PUBLIC_KEY:feed.key},stdio:['ignore',fd,fd]});
     } finally { fs.closeSync(fd); }
     const builds=fs.readdirSync(path.join(dir,'bin')).filter(n=>n.startsWith('nsis-'));
@@ -70,7 +94,9 @@ async function read(endpoint) {
 }
 const status=()=>read('/Updates?handler=Status');
 async function launch() {
+    log('launching');
     const app=await _electron.launch({executablePath:exe,cwd:target,timeout:60000});
+    app.on('close',()=>writeEvent('electron-closed',{pid:app.process().pid}));
     const main=await app.firstWindow({timeout:60000});
     watch(main,'electron');
     await main.locator('[data-nav=updates]').waitFor();
@@ -150,7 +176,7 @@ run(async()=>{
         assert.equal(hash(exe),old);
         assert(await admin.isDisabled('#checkUpdate button'));
         await admin.close();
-        await app.close();
+        await closeDesktop(app);
         await waitFor('first-exit',async()=>!(await status()));
         feed.mode='valid';
         ({app,main}=await launch());
@@ -166,7 +192,7 @@ run(async()=>{
         await main.close();
         await idle();
         await assertWaiting(false);
-        await app.close();
+        await closeDesktop(app);
         await waitFor('daytime-exit',async()=>!(await status()));
         setHour(2);
         ({app,main}=await launch());
@@ -226,10 +252,21 @@ run(async()=>{
         await restored.locator('#tpl-vrije-slide').waitFor();
         assert.deepEqual(hashes(root),before);
         return {versions:['1.2.90','1.2.91'],checks:feed.checks,downloads:feed.downloads,restored:true};
+    } catch (error) {
+        log('cycle-error',{error:error.stack, status:await status()});
+        throw error;
     } finally {
         feed.close();
-        if(app)await app.close().catch(()=>{});
-        if(chrome)await chrome.close();
-        execFileSync('tzutil.exe',['/s',originalZone]);
+        try {
+            if(app)await closeDesktop(app);
+        } finally {
+            execFileSync('tzutil.exe',['/s',originalZone]);
+            if(chrome)await chrome.close();
+        }
     }
+}).then(()=>{
+    clearTimeout(watchdog);
+    // run() writes summary.json synchronously after every assertion and cleanup.
+    // Playwright may retain an inspector socket after an externally initiated exit.
+    process.exit(process.exitCode ?? 0);
 });
