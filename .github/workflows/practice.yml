@@ -16,7 +16,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [desktop, soak]
+        # Retry desktop-only test changes without restarting a running two-hour sample.
+        suite: ${{ fromJSON(contains(github.event.head_commit.message, '[desktop-only]') && '["desktop"]' || '["desktop","soak"]') }}
     env:
       SUITE: ${{ matrix.suite }}
       # Exactly the build that passed both historical upgrades. Fail closed on expiry.

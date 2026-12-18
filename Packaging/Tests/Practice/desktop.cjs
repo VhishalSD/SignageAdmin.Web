@@ -91,10 +91,11 @@ run(async () => {
         await until(async () => app.windows().length === 1 && await status() === true,'tray reopen');
         await maintenance.waitFor({state:'visible'});
         log('reopened-from-tray');
+        const originalProcess = app.process();
         await click(exit);
-        await until(() => app.process().exitCode !== null,'tray quit');
+        await until(() => originalProcess.exitCode !== null,'tray quit');
         await until(async () => processes().length === 0 && await status() === null,'all processes closed');
-        assert.equal(app.process().exitCode,0);
+        assert.equal(originalProcess.exitCode,0);
         log('full-exit');
         app = null;
         return { menu, duplicateAttempts:3, exitCode:0 };
