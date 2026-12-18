@@ -9,7 +9,7 @@ if (!$IsWindows -or $env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -
     throw 'Only run on a disposable GitHub-hosted Windows runner'
 }
 $report = Join-Path $PWD 'results'
-$target = Join-Path $env:RUNNER_TEMP 'Signage History'
+$target = Join-Path $env:LOCALAPPDATA 'Programs/Signage Beheer'
 $root = Join-Path $env:LOCALAPPDATA 'Signage Beheer'
 $vault = Join-Path $env:LOCALAPPDATA 'Signage Beheer Backups'
 $desktop = Join-Path $target 'Signage Beheer.exe'
@@ -49,8 +49,21 @@ function Check-Data([string]$Stage, [string]$Path = $root) {
     Record $Stage "$($actual.Count) files identical to original"
 }
 function Install([string]$File, [string]$Expected) {
-    $process = Start-Process -FilePath $File -ArgumentList "/S /D=$target" -PassThru
+    $process = Start-Process -FilePath $File -ArgumentList "/S" -PassThru
     if (!$process.WaitForExit(300000) -or $process.ExitCode -ne 0) { throw "NSIS failed for $Expected" }
+    $locations = @(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' |
+        Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -like 'Signage Beheer*' } |
+        Select-Object DisplayName,DisplayVersion,UninstallString)
+    $locations | ConvertTo-Json | Set-Content "$report/registry-$($steps.Count).json"
+    if ($locations.Count -ne 1) { throw "Expected one registered Signage Beheer installation, found $($locations.Count)" }
+    $uninstaller = [regex]::Match($locations[0].UninstallString, '^"([^"]+)"').Groups[1].Value
+    if (!$uninstaller) { throw 'No registered uninstaller path' }
+    $folder = Split-Path -Parent $uninstaller
+    if ($steps.Count -gt 1 -and $folder -ne $target) { throw "Unexpected change of installation directory to $folder" }
+    $script:target = $folder
+    $script:desktop = Join-Path $folder 'Signage Beheer.exe'
+    $script:backend = Join-Path $folder 'resources/bin/SignageAdmin.Web.exe'
+    Record 'Installation folder' $folder
     $product = (Get-Item -LiteralPath $desktop).VersionInfo.ProductVersion
     if (!$product.StartsWith($Expected)) { throw "Expected $Expected, installed $product" }
     Record "Installed $Expected" "Desktop $(Hash $desktop) backend $(Hash $backend)"

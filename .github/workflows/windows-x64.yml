@@ -89,6 +89,10 @@ jobs:
           compression-level: 0
 
   historical:
+    # GitHub requires push access to read draft assets. The token is removed
+    # before executing any installer. Never persist checkout credentials.
+    permissions:
+      contents: write
     needs: nsis
     strategy:
       fail-fast: false
