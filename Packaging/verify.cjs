@@ -22,4 +22,8 @@ module.exports = function verify(root, resources) {
         assert(!fs.existsSync(path.join(resources, 'bin', item)), item);
     }
     assert(fs.existsSync(path.join(resources, 'bin', 'wwwroot/preview/index.html')));
+    if (process.platform === 'win32') {
+        const embedded = fs.readFileSync(path.join(resources, 'bin', 'SignageGuard.exe'));
+        assert(embedded.equals(fs.readFileSync(path.join(root, 'guard', 'SignageGuard.exe'))));
+    }
 };

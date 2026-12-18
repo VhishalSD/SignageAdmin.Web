@@ -63,3 +63,4 @@ if (!tools) {
 if (mode === 'dev') {
     execFileSync(process.execPath, ['node_modules/electron/install.js'], { stdio: 'inherit' });
 }
+if (tools && process.platform === 'win32') require('./guard.cjs')();

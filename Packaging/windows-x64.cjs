@@ -24,7 +24,7 @@ for (const item of [project, 'Program.cs', 'packages.lock.json', 'appsettings.js
     'appsettings.Development.json', 'Packaging', 'Models', 'Pages', 'Services', 'Properties', 'wwwroot']) {
     fs.cpSync(item, path.join(staging, item), {
         recursive: true,
-        filter: file => !/^wwwroot[\\/](data|uploads)$/i.test(file)
+        filter: file => !['bin', 'obj', 'node_modules'].includes(path.basename(file)) && !/^wwwroot[\\/](data|uploads)$/i.test(file)
     });
 }
 process.chdir(staging);

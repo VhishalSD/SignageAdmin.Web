@@ -36,9 +36,12 @@ jobs:
           # De runner kan ook nieuwere SDK's bevatten. Alleen voor deze checkout.
           dotnet new globaljson --sdk-version 10.0.405 --roll-forward disable
           if ($LASTEXITCODE -ne 0) { throw 'SDK-selectie mislukt' }
-          foreach ($file in 'packages.lock.json', 'Packaging/host.lock', 'Packaging/tools.lock') {
+          foreach ($file in 'packages.lock.json', 'Packaging/host.lock', 'Packaging/tools.lock', 'Packaging/Guard/packages.lock.json') {
             if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Ontbrekend lockbestand $file" }
           }
+
+      - name: Test back-up, conflicten, herstel en atomair opslaan met fictieve gegevens
+        run: dotnet run --project Packaging/Tests/StorageTests.csproj -c Release
 
       - name: Bouw NSIS met vergrendelde pakketten, audits en ASAR-controle
         shell: pwsh
@@ -55,6 +58,21 @@ jobs:
           $hash = (Get-FileHash -LiteralPath $exe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($buildLog[-1] -ne "$($files[0].FullName) $hash") { throw 'SHA-256 wijkt af van de builduitvoer' }
           "$hash  $name" | Set-Content -LiteralPath "$($exe.FullName).sha256" -Encoding ascii
+
+      - name: Test de echte stille installatie en upgrade op de tijdelijke runner
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path recovery | Out-Null
+          ./Packaging/Tests/windows.ps1 -Installer (Resolve-Path 'artifacts/Signage Beheer-Setup-1.2.0.exe').Path
+          $hash = (Get-FileHash recovery/SignageGuard.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  SignageGuard.exe" | Set-Content recovery/SignageGuard.exe.sha256 -Encoding ascii
+
+      - name: Bewaar zelfstandige hersteltool voor een onderbroken installatie
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Signage-Beheer-1.2.0-herstel-x64
+          path: recovery/
+          if-no-files-found: error
 
       - name: Bewaar uitsluitend de gecontroleerde installer en SHA-256
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

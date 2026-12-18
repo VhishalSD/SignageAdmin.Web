@@ -41,8 +41,10 @@ builder.Services.AddRazorPages();
 builder.Services.PostConfigure<ForwardedHeadersOptions>(options =>
     options.ForwardedHeaders = ForwardedHeaders.None);
 var legacyWebRoot = useProjectData ? webRootPath : builder.Configuration["Storage:LegacyWebRoot"] ?? webRootPath;
-var storagePaths = StoragePaths.Create(legacyWebRoot, useProjectData,
-    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+var localData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+using var storageLease = !useProjectData && OperatingSystem.IsWindows()
+    ? new UpgradeStore(localData).Lock(backend: true) : null;
+var storagePaths = StoragePaths.Create(legacyWebRoot, useProjectData, localData,
     builder.Configuration["Storage:DataRoot"]);
 builder.Services.AddSingleton(storagePaths);
 builder.Services.AddSingleton<SlideService>();

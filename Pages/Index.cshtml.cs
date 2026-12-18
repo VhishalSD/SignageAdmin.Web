@@ -346,7 +346,7 @@ public class IndexModel : PageModel
         string safeFileName = $"vrije-slide-{DateTime.Now:yyyyMMddHHmmss}-{Guid.NewGuid():N}{extension}";
         string filePath = Path.Combine(uploadsFolder, safeFileName);
 
-        using FileStream stream = new(filePath, FileMode.Create);
+        using FileStream stream = new(filePath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
         VrijeSlideUpload.CopyTo(stream);
 
         return $"/uploads/{safeFileName}";

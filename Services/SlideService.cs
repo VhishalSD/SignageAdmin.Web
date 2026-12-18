@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
 using System.Text.Json;
 using SignageApp.Models;
 
@@ -7,13 +9,17 @@ public class SlideService
 {
     private readonly string filePath;
     private List<Slide> slides;
+    private List<Slide> committed;
+    private byte[]? lastHash;
 
     public SlideService(StoragePaths storagePaths)
     {
         filePath = storagePaths.SlidesPath;
         slides = LoadSlides();
+        committed = slides.Select(CloneSlide).ToList();
     }
 
+    [MethodImpl(MethodImplOptions.Synchronized)]
     public List<Slide> GetSlides()
     {
         return slides
@@ -22,12 +28,14 @@ public class SlideService
             .ToList();
     }
 
+    [MethodImpl(MethodImplOptions.Synchronized)]
     public Slide? GetSlideById(int id)
     {
         Slide? slide = slides.FirstOrDefault(s => s.Id == id);
         return slide == null ? null : CloneSlide(slide);
     }
 
+    [MethodImpl(MethodImplOptions.Synchronized)]
     public void AddSlide(Slide slide)
     {
         Slide slideToAdd = CloneSlide(slide);
@@ -42,6 +50,7 @@ public class SlideService
         SaveSlides();
     }
 
+    [MethodImpl(MethodImplOptions.Synchronized)]
     public bool UpdateSlide(Slide updatedSlide)
     {
         int index = slides.FindIndex(slide => slide.Id == updatedSlide.Id);
@@ -57,6 +66,7 @@ public class SlideService
         return true;
     }
 
+    [MethodImpl(MethodImplOptions.Synchronized)]
     public bool RemoveSlideById(int id)
     {
         Slide? slideToRemove = slides.FirstOrDefault(slide => slide.Id == id);
@@ -72,6 +82,7 @@ public class SlideService
         return true;
     }
 
+    [MethodImpl(MethodImplOptions.Synchronized)]
     public bool ReorderSlides(List<Slide> reorderedSlides)
     {
         if (reorderedSlides.Count != slides.Count)
@@ -103,6 +114,7 @@ public class SlideService
         return true;
     }
 
+    [MethodImpl(MethodImplOptions.Synchronized)]
     public int GetNextId()
     {
         if (slides.Count == 0)
@@ -117,7 +129,10 @@ public class SlideService
     {
         try
         {
-            string json = File.ReadAllText(filePath);
+            var bytes = File.ReadAllBytes(filePath);
+            lastHash = SHA256.HashData(bytes);
+            using var reader = new StreamReader(new MemoryStream(bytes));
+            string json = reader.ReadToEnd();
             List<Slide>? loadedSlides = JsonSerializer.Deserialize<List<Slide>>(json);
 
             if (loadedSlides == null || loadedSlides.Any(slide => slide == null))
@@ -132,9 +147,7 @@ public class SlideService
         catch (FileNotFoundException)
         {
             List<Slide> defaultSlides = CreateDefaultSlides();
-            using FileStream stream = new(filePath, FileMode.CreateNew, FileAccess.Write);
-            JsonSerializer.Serialize(stream, defaultSlides.OrderBy(slide => slide.Volgorde),
-                new JsonSerializerOptions { WriteIndented = true });
+            Persist(defaultSlides);
             return defaultSlides;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
@@ -147,18 +160,24 @@ public class SlideService
 
     private void SaveSlides()
     {
-        SaveSlides(slides);
+        try
+        {
+            Persist(slides);
+            committed = slides.Select(CloneSlide).ToList();
+        }
+        catch
+        {
+            slides = committed.Select(CloneSlide).ToList();
+            throw;
+        }
     }
 
-    private void SaveSlides(List<Slide> slidesToSave)
+    private void Persist(List<Slide> values)
     {
-        JsonSerializerOptions options = new JsonSerializerOptions
-        {
-            WriteIndented = true
-        };
-
-        string json = JsonSerializer.Serialize(slidesToSave.OrderBy(slide => slide.Volgorde), options);
-        File.WriteAllText(filePath, json);
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(values.OrderBy(s => s.Volgorde),
+            new JsonSerializerOptions { WriteIndented = true });
+        AtomicSlides.Write(filePath, bytes, lastHash);
+        lastHash = SHA256.HashData(bytes);
     }
 
     private void NormalizeOrder()
