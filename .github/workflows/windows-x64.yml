@@ -10,6 +10,8 @@ permissions:
 
 jobs:
   nsis:
+    outputs:
+      sha256: ${{ steps.build.outputs.sha256 }}
     runs-on: windows-2025
     timeout-minutes: 45
     steps:
@@ -43,7 +45,8 @@ jobs:
       - name: Test back-up, conflicten, herstel en atomair opslaan met fictieve gegevens
         run: dotnet run --project Packaging/Tests/StorageTests.csproj -c Release
 
-      - name: Bouw NSIS met vergrendelde pakketten, audits en ASAR-controle
+      - id: build
+        name: Bouw NSIS met vergrendelde pakketten, audits en ASAR-controle
         shell: pwsh
         run: |
           node Packaging/windows-x64.cjs | Tee-Object -Variable buildLog
@@ -57,6 +60,7 @@ jobs:
           $exe = Copy-Item -LiteralPath $files[0].FullName -Destination $destination.FullName -PassThru
           $hash = (Get-FileHash -LiteralPath $exe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($buildLog[-1] -ne "$($files[0].FullName) $hash") { throw 'SHA-256 wijkt af van de builduitvoer' }
+          "sha256=$hash" >> $env:GITHUB_OUTPUT
           "$hash  $name" | Set-Content -LiteralPath "$($exe.FullName).sha256" -Encoding ascii
 
       - name: Test de echte stille installatie en upgrade op de tijdelijke runner
@@ -83,3 +87,40 @@ jobs:
             artifacts/Signage Beheer-Setup-1.2.0.exe.sha256
           if-no-files-found: error
           compression-level: 0
+
+  historical:
+    needs: nsis
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ['1.0.0', '1.1.0']
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            Packaging/Tests
+            Properties/TrayIcon.png
+          sparse-checkout-cone-mode: false
+      - run: New-Item -ItemType Directory -Path results
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: Signage-Beheer-1.2.0-windows-x64
+          path: candidate
+      - name: Test installatie, upgrade, herstel en terugval
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED: ${{ needs.nsis.outputs.sha256 }}
+          OLD_VERSION: ${{ matrix.version }}
+        run: |
+          ./Packaging/Tests/historical.ps1 -Version $env:OLD_VERSION -CandidateHash $env:EXPECTED -Candidate (Resolve-Path 'candidate/Signage Beheer-Setup-1.2.0.exe').Path
+      - name: Bewaar alle meetresultaten ook bij mislukking
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Windows-upgrade-${{ matrix.version }}-terugval-${{ github.run_attempt }}
+          path: results/
+          if-no-files-found: error
