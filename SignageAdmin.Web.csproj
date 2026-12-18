@@ -1,6 +1,15 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
-    <TargetFramework>net9.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
+    <Version>1.2.0</Version>
+    <Title>Signage Beheer</Title>
+    <Company>Vhishal Tewari</Company>
+    <Description>Signage Beheer</Description>
+    <ElectronPackageId>nl.reliplan.signagebeheer</ElectronPackageId>
+    <ElectronVersion>45.8.1</ElectronVersion>
+    <ElectronBuilderVersion>26.18.0</ElectronBuilderVersion>
+    <ElectronSingleInstance>true</ElectronSingleInstance>
+    <ElectronIcon>Properties/AppIcon.ico</ElectronIcon>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -18,7 +27,7 @@
     <Content Include="Properties\TrayIcon.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <Content Include="Properties\AppIcon.ico">
+    <Content Include="Properties\AppIcon.ico" ExcludeFromSingleFile="true">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>
@@ -27,17 +36,27 @@
     <Content Update="wwwroot\data\**\*;wwwroot\uploads\**\*" CopyToPublishDirectory="Never" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="ElectronNET.API" Version="23.6.2" />
-  </ItemGroup>
-  <ItemGroup>
-    <Content Update="electron.manifest.json">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
+    <PackageReference Include="ElectronNET.Core" Version="0.7.0" />
+    <PackageReference Include="ElectronNET.Core.AspNet" Version="0.7.0" />
   </ItemGroup>
   <Target Name="WriteDevelopmentContentRoot" AfterTargets="Build">
     <WriteLinesToFile File="$(TargetDir)$(AssemblyName).development-root"
                       Lines="$(MSBuildProjectDirectory)"
                       Overwrite="true"
                       WriteOnlyWhenDifferent="true" />
+  </Target>
+  <PropertyGroup>
+    <!-- Replace floating npm installs and npx only. Core retains its platform check. -->
+    <ElectronSkipExecCommands>true</ElectronSkipExecCommands>
+    <NuGetAuditMode>all</NuGetAuditMode>
+  </PropertyGroup>
+  <Target Name="InstallLockedHost" AfterTargets="ElectronConfigureApp">
+    <Exec Command="node Packaging/prepare.cjs dev &quot;$(ElectronOutDir).&quot;" />
+  </Target>
+  <Target Name="PackageLockedElectron" AfterTargets="ElectronPublishApp">
+    <Exec Command="node Packaging/prepare.cjs app &quot;$(ElectronAppDirFullPath).&quot;" />
+    <Exec Command="node Packaging/prepare.cjs tools &quot;$(ElectronPublishDirFullPath).&quot; $(ElectronBuilderVersion)" />
+    <Exec WorkingDirectory="$(ElectronPublishDirFullPath)"
+          Command="node node_modules/electron-builder/cli.js -c.$(ElectronPlatform).defaultArch=$(ElectronArch) --config=./$(ElectronBuilderJson) -c.electronVersion=$(ElectronVersion) --$(ElectronPlatform) --$(ElectronArch) -c.directories.output &quot;$(ElectronPublishUrlFullPath)&quot; $(ElectronPaParams) --publish never" />
   </Target>
 </Project>

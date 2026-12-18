@@ -1,0 +1,27 @@
+{
+  "appId": "nl.reliplan.signagebeheer",
+  "productName": "Signage Beheer",
+  "copyright": "Copyright © 2026 Vhishal Tewari",
+  "win": {
+    "icon": "bin/Properties/AppIcon.ico",
+    "target": [
+      {
+        "target": "nsis",
+        "arch": [
+          "x64"
+        ]
+      }
+    ],
+    "artifactName": "${productName}-Setup-${version}.${ext}"
+  },
+  "compression": "maximum",
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true,
+    "perMachine": false,
+    "deleteAppDataOnUninstall": false,
+    "installerIcon": "bin/Properties/AppIcon.ico",
+    "uninstallerIcon": "bin/Properties/AppIcon.ico",
+    "installerHeaderIcon": "bin/Properties/AppIcon.ico"
+  }
+}

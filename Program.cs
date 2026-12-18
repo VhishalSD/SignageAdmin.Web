@@ -1,6 +1,5 @@
 using ElectronNET;
 using ElectronNET.API;
-using System.Text.Json;
 using System.Net.Sockets;
 using Microsoft.AspNetCore.HttpOverrides;
 using SignageApp.Services;
@@ -30,6 +29,12 @@ var builder = WebApplication.CreateBuilder(new WebApplicationOptions
     WebRootPath = webRootPath
 });
 
+// Direct DLL launches also need the fingerprinted admin scripts from the build manifest.
+if (useProjectData && !builder.Environment.IsDevelopment())
+{
+    builder.WebHost.UseStaticWebAssets();
+}
+
 builder.Services.AddRazorPages();
 // This app is accessed directly, not through a trusted reverse proxy.
 // Also neutralize automatic forwarding enabled through environment configuration.
@@ -45,15 +50,24 @@ builder.Services.AddElectron();
 builder.Services.AddSingleton<AdminSessions>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<AdminSessions>());
 
-builder.WebHost.UseElectron(args);
-
-// One fixed port for the Electron host, browser and LAN players.
-using var manifest = JsonDocument.Parse(File.ReadAllText(
-    Path.Combine(AppContext.BaseDirectory, "electron.manifest.json")));
-var backendPort = manifest.RootElement.GetProperty("aspCoreBackendPort").GetInt32();
-if (backendPort is < 1 or > 65535)
-    throw new InvalidOperationException("aspCoreBackendPort moet tussen 1 en 65535 liggen.");
+// Keep the public LAN player and the desktop window on the same fixed port.
+const int backendPort = 8001;
 var backendUrl = $"http://localhost:{backendPort}";
+if (!builder.Configuration.GetValue<bool>("WebOnly"))
+{
+    builder.UseElectron(args, async () =>
+    {
+        try
+        {
+            await DesktopHost.StartAsync(backendUrl);
+        }
+        catch (Exception exception)
+        {
+            Console.Error.WriteLine(exception);
+            await DesktopHost.ShowStartupErrorAsync("Het beheervenster kon niet starten: " + exception.Message);
+        }
+    });
+}
 builder.WebHost.UseUrls(Socket.OSSupportsIPv6
     ? new[] { $"http://0.0.0.0:{backendPort}", $"http://[::1]:{backendPort}" }
     : new[] { $"http://0.0.0.0:{backendPort}" });
@@ -137,16 +151,4 @@ catch (IOException exception)
     return;
 }
 
-if (HybridSupport.IsElectronActive)
-{
-    try
-    {
-        await DesktopHost.StartAsync(backendUrl);
-    }
-    catch (Exception exception)
-    {
-        app.Logger.LogCritical(exception, "Electron-beheer kon niet starten.");
-        await DesktopHost.ShowStartupErrorAsync("Het beheervenster kon niet starten: " + exception.Message);
-    }
-}
 await app.WaitForShutdownAsync();

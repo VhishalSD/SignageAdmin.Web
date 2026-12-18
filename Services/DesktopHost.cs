@@ -25,13 +25,17 @@ internal static class DesktopHost
                     return;
                 }
 
-                var createdWindow = await Electron.WindowManager.CreateWindowAsync(new BrowserWindowOptions
+                var options = new BrowserWindowOptions
                 {
                     Show = true,
                     Width = 1600,
-                    Height = 1000,
-                    AutoHideMenuBar = OperatingSystem.IsWindows() || OperatingSystem.IsLinux()
-                }, backendUrl);
+                    Height = 1000
+                };
+                if (OperatingSystem.IsWindows() || OperatingSystem.IsLinux())
+                {
+                    options.AutoHideMenuBar = true;
+                }
+                var createdWindow = await Electron.WindowManager.CreateWindowAsync(options, backendUrl);
                 window = createdWindow;
                 createdWindow.OnClosed += () =>
                 {
