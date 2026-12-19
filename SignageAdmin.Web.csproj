@@ -10,6 +10,7 @@
     <ElectronVersion>45.8.1</ElectronVersion>
     <ElectronBuilderVersion>26.18.0</ElectronBuilderVersion>
     <ElectronSingleInstance>true</ElectronSingleInstance>
+    <ApplicationIcon>Properties/AppIcon.ico</ApplicationIcon>
     <ElectronIcon>Properties/AppIcon.ico</ElectronIcon>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
     <Nullable>enable</Nullable>

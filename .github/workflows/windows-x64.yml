@@ -1,4 +1,4 @@
-name: Validatie Signage Beheer 1.2.1 Windows x64 (testsleutel)
+name: Signage Beheer 1.2.1 Windows x64
 
 on:
   push:
@@ -46,12 +46,14 @@ jobs:
         run: dotnet run --project Packaging/Tests/StorageTests.csproj -c Release
 
       - id: build
+        env:
+          SIGNAGE_UPDATE_PUBLIC_KEY: ${{ vars.SIGNAGE_UPDATE_PUBLIC_KEY }}
         name: Bouw NSIS met vergrendelde pakketten, audits en ASAR-controle
         shell: pwsh
         run: |
-          # Do not import any production credentials into this validation build.
-          $env:SIGNAGE_UPDATE_PUBLIC_KEY = node -e "console.log(require('node:crypto').generateKeyPairSync('ed25519').publicKey.export({type:'spki',format:'der'}).toString('base64'))"
-          if ($LASTEXITCODE -or !$env:SIGNAGE_UPDATE_PUBLIC_KEY) { throw 'Geen testsleutel' }
+          $der = [Convert]::FromBase64String($env:SIGNAGE_UPDATE_PUBLIC_KEY)
+          $fingerprint = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($der))
+          if ($fingerprint -ne '7c3500da2db13edf4f11364314e9b00fb0f1e1f5030cb409961e7dbcbb53677d') { throw 'Onverwachte publieke productiesleutel' }
           node Packaging/windows-x64.cjs | Tee-Object -Variable buildLog
           if ($LASTEXITCODE -ne 0) { throw 'Windows-build mislukt' }
 
@@ -77,14 +79,14 @@ jobs:
       - name: Bewaar zelfstandige hersteltool voor een onderbroken installatie
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: TEST-ONLY-Signage-Beheer-1.2.1-herstel-x64
+          name: Signage-Beheer-1.2.1-herstel-x64
           path: recovery/
           if-no-files-found: error
 
       - name: Bewaar uitsluitend de gecontroleerde installer en SHA-256
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: TEST-ONLY-Signage-Beheer-1.2.1-windows-x64
+          name: Signage-Beheer-1.2.1-windows-x64
           path: |
             artifacts/Signage Beheer-Setup-1.2.1.exe
             artifacts/Signage Beheer-Setup-1.2.1.exe.sha256
@@ -114,7 +116,7 @@ jobs:
       - run: New-Item -ItemType Directory -Path results
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          name: TEST-ONLY-Signage-Beheer-1.2.1-windows-x64
+          name: Signage-Beheer-1.2.1-windows-x64
           path: candidate
       - name: Test installatie, upgrade, herstel en terugval
         shell: pwsh

@@ -35,7 +35,7 @@ jobs:
           package-manager-cache: false
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
         with:
-          name: TEST-ONLY-Signage-Beheer-1.2.1-windows-x64
+          name: Signage-Beheer-1.2.1-windows-x64
           path: candidate
       - working-directory: Packaging/Tests/Practice
         run: |

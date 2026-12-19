@@ -41,6 +41,20 @@ function Invoke-TestInstaller([bool]$ExpectSuccess) {
 }
 
 Invoke-TestInstaller $true
+foreach ($icon in 'AppIcon.ico','TrayIcon.png') {
+    if ((Get-FileHash "$target/resources/bin/Properties/$icon").Hash -ne (Get-FileHash "Properties/$icon").Hash) {
+        throw "Installed icon differs: $icon"
+    }
+}
+$shell = New-Object -ComObject WScript.Shell
+foreach ($folder in 'DesktopDirectory','Programs') {
+    $location = [Environment]::GetFolderPath($folder)
+    $link = Join-Path $location 'Signage Beheer.lnk'
+    if (!(Test-Path -LiteralPath $link)) { throw "Shortcut missing: $folder" }
+    $shortcut = $shell.CreateShortcut($link)
+    if ($shortcut.TargetPath -ne (Join-Path $target 'Signage Beheer.exe')) { throw 'Wrong shortcut target' }
+    Write-Host "Shortcut $folder -> $($shortcut.TargetPath), icon $($shortcut.IconLocation)"
+}
 $guard = Join-Path $target 'resources/bin/SignageGuard.exe'
 $legacy = Join-Path $target 'resources/bin/wwwroot'
 $marker = Join-Path $target 'old-installation.marker'

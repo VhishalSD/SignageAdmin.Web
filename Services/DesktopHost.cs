@@ -35,6 +35,8 @@ internal static class DesktopHost
                 {
                     options.AutoHideMenuBar = true;
                 }
+                if (OperatingSystem.IsWindows())
+                    options.Icon = Path.Combine(AppContext.BaseDirectory, "Properties", "AppIcon.ico");
                 var createdWindow = await Electron.WindowManager.CreateWindowAsync(options, backendUrl);
                 window = createdWindow;
                 createdWindow.OnClosed += () =>
