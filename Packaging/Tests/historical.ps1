@@ -139,13 +139,33 @@ try {
     if ($baseline.Count -ne 3) { throw 'Unexpected baseline' }
     Check-Startup 'original-start'
     Check-Data 'before-upgrade'
+    # 1.2.0 already records the clean installation. Check that marker independently.
+    $existing = @{}
+    if (Test-Path -LiteralPath $vault) {
+        foreach ($marker in Get-ChildItem -LiteralPath $vault -File -Filter '*.completed') {
+            if ((Get-Content -LiteralPath $marker.FullName -Raw).Trim() -cne 'fresh') {
+                throw 'Unexpected backup before upgrade'
+            }
+            $existing[$marker.FullName] = Hash $marker.FullName
+        }
+    }
+    $expectedFresh = if ($Version -eq '1.2.0') { 1 } else { 0 }
+    if ($existing.Count -ne $expectedFresh) { throw 'Unexpected clean-install marker count' }
+    Record 'clean-install markers' "$($existing.Count) verified"
     Install $Candidate '1.2.1'
     Check-Data 'after-upgrade'
     if (Test-Path "$vault/pending") { throw 'Upgrade incomplete' }
-    $completed = @(Get-ChildItem "$vault/*.completed")
+    foreach ($marker in $existing.Keys) {
+        if ((Hash $marker) -ne $existing[$marker]) { throw 'Clean-install marker changed' }
+    }
+    $completed = @(Get-ChildItem -LiteralPath $vault -File -Filter '*.completed' |
+        Where-Object { !$existing.ContainsKey($_.FullName) })
     if ($completed.Count -ne 1) { throw 'Expected exactly one completed backup' }
     $id = (Get-Content $completed[0].FullName -Raw).Trim()
     if ($id -notmatch '^[a-f0-9]{32}$') { throw 'Missing verified snapshot' }
+    if ((Hash "$vault/$id/manifest.json") -ne (Get-Content "$vault/$id/verified.sha256" -Raw).Trim()) {
+        throw 'Backup manifest SHA-256 mismatch'
+    }
     Check-Data 'backup' "$vault/$id"
     Copy-Item "$vault/$id/manifest.json","$vault/$id/verified.sha256" -Destination $report
     Check-Startup 'candidate-start'

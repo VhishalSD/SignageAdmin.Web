@@ -153,9 +153,9 @@ run(async()=>{
         const installedHashes=installedFiles.map(hash);
         const errorCount=()=>fs.readdirSync(vault).filter(n=>n.endsWith('.error.txt')).length;
         const initialErrors=errorCount();
-        const legacy=path.join(target,'resources','bin','wwwroot','data');
-        fs.mkdirSync(legacy,{recursive:true});
-        const broken=path.join(legacy,'slides.json');
+        const legacyData=path.join(target,'resources','bin','wwwroot','data');
+        fs.mkdirSync(legacyData,{recursive:true});
+        const broken=path.join(legacyData,'slides.json');
         fs.writeFileSync(broken,'{',{flag:'wx'});
         setup(to,true);
         assert.equal(hash(exe),old);
@@ -237,6 +237,7 @@ run(async()=>{
         await main.close();
         await idle();
         const blockedAt=Date.now();
+        const expiryChecks=feed.checks;
         await waitFor('expired-cache-blocked',async()=>{
             const s=await status();
             return legacy ? s?.state?.message.startsWith('Update gestopt') : s?.state?.expired;
@@ -245,6 +246,13 @@ run(async()=>{
         const blocked=await status();
         assert.equal(blocked.installed,sourceVersion);
         assert(!blocked.state.pending);
+        assert(feed.checks>expiryChecks);
+        if (!legacy) {
+            assert(blocked.state.expired && blocked.state.last.expired);
+            assert.equal(blocked.state.progress,0);
+            assert(!blocked.state.available);
+        }
+        log('expired-cache-still-blocked',{version:blocked.installed,downloads:feed.downloads});
         assert.equal(feed.downloads,downloads);
         assert.deepEqual(hashes(root),before);
         assert.deepEqual(installedFiles.map(hash),installedHashes);
