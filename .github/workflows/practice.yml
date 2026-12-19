@@ -1,12 +1,11 @@
 name: Praktijktest Signage Beheer 1.2.0
 on:
-  push:
-    branches: [migration/dotnet10-electron-core]
-    paths:
-      - .github/workflows/practice.yml
-      - Packaging/Tests/Practice/**
+  workflow_call:
+    inputs:
+      installer_sha256:
+        required: true
+        type: string
 permissions:
-  actions: read
   contents: read
 
 jobs:
@@ -16,13 +15,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Retry desktop-only test changes without restarting a running two-hour sample.
-        suite: ${{ fromJSON(contains(github.event.head_commit.message, '[desktop-only]') && '["desktop"]' || '["desktop","soak"]') }}
+        suite: [desktop, soak]
     env:
       SUITE: ${{ matrix.suite }}
-      # Exactly the build that passed both historical upgrades. Fail closed on expiry.
-      SOURCE_RUN: '50293017100'
-      INSTALLER_SHA256: 58587dbc15232d044e4b8eea4f11047fd125948a45577bac9f75a9bef56784e8
+      SOURCE_RUN: ${{ github.run_id }}
+      INSTALLER_SHA256: ${{ inputs.installer_sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -38,8 +35,6 @@ jobs:
           package-manager-cache: false
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
         with:
-          github-token: ${{ github.token }}
-          run-id: ${{ env.SOURCE_RUN }}
           name: Signage-Beheer-1.2.0-windows-x64
           path: candidate
       - working-directory: Packaging/Tests/Practice

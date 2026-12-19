@@ -81,6 +81,26 @@ run(async () => {
         }
         await screen.screenshot({path:'results/maintenance.png'});
         await preview.screenshot({path:'results/preview.png'});
+        // Exercise the alternate player URL directly, with the same active admin session.
+        const slash = await chrome.newPage();
+        watch(slash, 'preview-slash');
+        let statusRequests = 0;
+        slash.on('request', request => {
+            if (new URL(request.url()).pathname === '/api/admin/status') statusRequests++;
+        });
+        const player = url + '/Beheervoorbeeld/speler/';
+        const response = await slash.goto(player, {waitUntil:'domcontentloaded'});
+        assert.equal(response.status(), 200);
+        assert.equal(slash.url(), player);
+        for (const id of ['reliplan','hypotheek','vrije-slide']) {
+            await slash.locator('#tpl-' + id).waitFor({state:'visible', timeout:25000});
+            assert.equal(await status(), true);
+            assert(await maintenance.isVisible());
+            assert(!await slash.locator('#tpl-maintenance').isVisible());
+            assert.equal(statusRequests, 0, 'Preview must not poll the maintenance endpoint');
+            log('maintenance-and-preview-slash', {id, statusRequests});
+        }
+        await slash.close();
         await preview.close();
         await main.close();
         await until(async () => app.windows().length === 0 && await status() === false,'tray only');

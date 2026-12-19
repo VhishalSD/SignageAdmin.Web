@@ -130,3 +130,9 @@ jobs:
           name: Windows-upgrade-${{ matrix.version }}-terugval-${{ github.run_attempt }}
           path: results/
           if-no-files-found: error
+
+  practice:
+    needs: [nsis, historical]
+    uses: ./.github/workflows/practice.yml
+    with:
+      installer_sha256: ${{ needs.nsis.outputs.sha256 }}
