@@ -169,3 +169,13 @@ Test("failed restore preflight keeps live storage available", (s,l) =>
     Blocked(() => s.Restore(id));
     Check(!File.Exists(Path.Combine(s.Vault, "restore.pending")) && File.Exists(Slides(s.Root)));
 });
+
+Test("guard rejects expired approval after shutdown", (_, _) =>
+{
+    const long day = 86400000;
+    Check(UpdateRunner.IsApproved(1, 90 * day + 1, 90 * day));
+    Check(!UpdateRunner.IsApproved(1, 90 * day + 1, 90 * day + 1));
+    Check(!UpdateRunner.IsApproved(1, 90 * day + 2, day));
+    Check(!UpdateRunner.IsApproved(2, day, 1));
+    Check(!UpdateRunner.IsApproved(1, day, 365 * day));
+});

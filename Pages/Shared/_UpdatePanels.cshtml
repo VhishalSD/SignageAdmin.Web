@@ -7,11 +7,17 @@
                     <dt class="col-sm-6">Geïnstalleerd</dt><dd class="col-sm-6" id="installed">…</dd>
                     <dt class="col-sm-6">Beschikbaar</dt><dd class="col-sm-6" id="available">—</dd>
                     <dt class="col-sm-6">Laatste controle</dt><dd class="col-sm-6" id="checked">—</dd>
+                    <dt class="col-sm-6">Laatst ondertekend</dt><dd class="col-sm-6" id="signedVersion">—</dd>
+                    <dt class="col-sm-6">Goedkeuring tot</dt><dd class="col-sm-6" id="approvalUntil">—</dd>
                 </dl>
                 <details class="mb-3"><summary>Wat doet Nu controleren?</summary>
                     <p>De app zoekt naar een goedgekeurde versie. De download gaat vanzelf. Je kunt doorwerken. Tijdens een controle en tot een minuut na je aanvraag is de knop uitgeschakeld. Blijft de knop grijs? Kijk naar de melding hieronder en vraag je beheerder om hulp.</p>
                 </details>
+                <details class="mb-3"><summary>Wat als de goedkeuring verlopen is?</summary>
+                    <p>De versie-informatie is ondertekend, maar de toestemming om te installeren is verstreken. Ook een gedownload bestand blijft geblokkeerd. Je kunt doorwerken. Laat de app aan en vraag bij een verwachte update de beheerder om een nieuwe goedkeuring.</p>
+                </details>
                 <div id="updateTransfer">
+                    <p id="approvalExpired" class="alert alert-warning" role="status" hidden>Goedkeuring verlopen. Installatie geblokkeerd. Je kunt doorwerken.</p>
                     <p id="updateMessage" role="status">Verbinding maken…</p>
                     <progress id="download" class="w-100" max="100" value="0" aria-label="Downloadvoortgang" hidden></progress>
                     <p id="percent"></p>

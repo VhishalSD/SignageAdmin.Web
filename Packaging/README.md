@@ -7,7 +7,7 @@ De build heeft netwerktoegang nodig voor NuGet, npm-audits en Electron-downloads
 Voer in de projectmap `node Packaging/windows-x64.cjs` uit. Het script maakt
 een schone kopie onder `bin/nsis-*/` zonder lokale slides of uploads.
 Na controle van het pakket toont het script het volledige pad en de SHA-256
-van `bin/nsis-*/bin/installer/Signage Beheer-Setup-1.2.0.exe`.
+van `bin/nsis-*/bin/installer/Signage Beheer-Setup-1.2.1.exe`.
 Er wordt niets geïnstalleerd of gepubliceerd naar een externe dienst.
 
 ## Afhankelijkheden bijwerken
@@ -147,6 +147,10 @@ niet tegen vervanging van de geïnstalleerde applicatie door een lokale aanvalle
 ### Planning en herstel
 
 De Windows-host controleert bij starten en elke zes uur, na fouten na een uur.
+Vanaf 1.2.1 is een verlopen goedkeuring een aparte status met de normale
+controleperiode. De app installeert dan ook geen eerder opgehaalde bestanden.
+Zie [de productieprocedure](PRODUCTIE.md#controle-en-tijdelijke-goedkeuring-vanaf-121)
+voor hernieuwde goedkeuring, versiecontrole en herstel na lange afwezigheid.
 De planning gebruikt de lokale Windows-klok. Laat de app actief in het systeemvak.
 Tussen 02.00 en 05.00 uur volgt na minstens een minuut zonder beheervenster of
 actieve sessie een nieuwe online goedkeuringscontrole. De server blokkeert nieuwe

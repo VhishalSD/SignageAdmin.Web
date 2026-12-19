@@ -1,4 +1,4 @@
-# Signage Beheer 1.2.0 op Windows x64
+# Signage Beheer 1.2.1 op Windows x64 — voorbereiding
 
 ## Sleutelbeheer en geverifieerde back-up
 
@@ -23,6 +23,17 @@ De SHA-256 van de publieke Ed25519-sleutel in SPKI DER is
 `7c3500da2db13edf4f11364314e9b00fb0f1e1f5030cb409961e7dbcbb53677d`.
 Alleen de base64-weergave van update-public.der hoort in de Actions-variabele
 `SIGNAGE_UPDATE_PUBLIC_KEY`. Controleer deze waarde vóór iedere build en de sleutel in resources/app.asar (update-key.json) na afloop. Een ontbrekende sleutel kan updates uitschakelen. Keur zo'n build af. Ed25519 beveiligt de updategoedkeuring en vervangt geen Windows Authenticode-handtekening.
+
+## Controle en tijdelijke goedkeuring vanaf 1.2.1
+
+Een Ed25519-handtekening bevestigt de herkomst van de versie-informatie. De toestemming voor automatische installatie geldt standaard 30 dagen en maximaal 90 dagen. De eindtijd zelf valt buiten de geldigheid. Gebruik een correct gesynchroniseerde systeemklok.
+
+- Bij verlopen, authentieke gegevens blijft de huidige versie werken. Het dashboard toont de laatst ondertekende versie, de vervaldatum en een aparte melding. De app kan de actuele versie dan niet bevestigen. Er volgt na zes uur een nieuwe controle. Eenzelfde melding wordt niet telkens aan de geschiedenis toegevoegd.
+- Er is geen maandelijkse ondertekening nodig om een al bijgewerkte 1.2.1 te blijven gebruiken. Oudere of lang uitgeschakelde computers kunnen een verlopen update niet installeren. Voor hen is een nieuwe goedkeuring nodig zodra zij moeten bijwerken. Versie 1.2.0 leest hetzelfde v1-formaat, maar blijft verlopen goedkeuringen als fout melden en probeert het na een uur opnieuw.
+- Laat bij hernieuwde goedkeuring de versie en installerbytes gelijk. Genereer een nieuw manifest met een strikt later uitgiftetijdstip, controleer dit en onderteken opnieuw volgens de procedure hieronder. Gebruik bij een gewijzigde installer altijd een hoger versienummer. Wijzig nooit een bestaande ondertekening. Publiceer alleen na afzonderlijke toestemming en controleer daarna het stabiele kanaal.
+- De app onthoudt in updates.json per Windows-profiel de hoogste geverifieerde versie, uitgiftetijd, installerhash en vingerafdruk van de metadata. Lagere versies, eerdere uitgiftetijden en conflicterende goedkeuringen worden geweigerd. Verwijder het logboek niet. Een nieuw profiel heeft nog geen eerdere waarnemingen. Het logboek beschermt niet tegen lokale manipulatie of verwijdering.
+- Na een netwerkfout volgt na een uur een nieuwe poging. Vlak voor afsluiten haalt de app de goedkeuring opnieuw online op. Ook voor bestanden in de cache blijven de versie-, tijd-, hash-, sessie- en back-upcontroles verplicht. De hersteltool controleert het tijdvak opnieuw vlak voor het starten van NSIS.
+- Test met wegwerpsleutels een jaar offline gebruik, geweigerde oude versies, verval na downloaden en vernieuwde goedkeuring. Bevestig dat de app niet beweert actueel te zijn bij verlopen gegevens en dat de installatie pas na nieuwe toestemming kan starten.
 
 ## Een toekomstige update goedkeuren
 
@@ -56,9 +67,9 @@ node "$TOOL" seal 1.2.1 "$EXE"
 ## Acceptatie en terugval
 
 - Test bij een actieve beheersessie gelijktijdig het openbare scherm en de lokale speler via `/Beheervoorbeeld/speler` en `/Beheervoorbeeld/speler/`. Beide lokale varianten moeten slides blijven wisselen zonder statusaanvragen. Het openbare scherm toont onderhoud en hervat na afloop de slideshow. Controleer ook dat externe toegang tot de beheerroutes wordt geweigerd.
-- Leg de volledige commit-ID, de buildrun en de afzonderlijke SHA-256-waarden van installer en hersteltool buiten Git vast. Controleer dat beide historische upgrades en de praktijktests dezelfde installer hebben gebruikt.
+- Leg de volledige commit-ID, de buildrun en de afzonderlijke SHA-256-waarden van installer en hersteltool buiten Git vast. Controleer dat alle drie historische upgrades en de praktijktests dezelfde installer hebben gebruikt.
 
-- Test een schone installatie van 1.2.0 en upgrades vanaf reeds geïnstalleerde 1.0.0 en 1.1.0 op afzonderlijke Windows-profielen. Leg hashes van slides en uploads vast. Eis aantoonbare back-up, ongewijzigde inhoud, correcte volgorde en zichtbaarheid, werkende editor, systeemvak, herstart en slideshow op het fysieke iiyama-scherm.
+- Test een schone installatie van 1.2.1 en upgrades vanaf reeds geïnstalleerde 1.0.0, 1.1.0 en 1.2.0 op afzonderlijke Windows-profielen. Leg hashes van slides en uploads vast. Eis aantoonbare back-up, ongewijzigde inhoud, correcte volgorde en zichtbaarheid, werkende editor, systeemvak, herstart en slideshow op het fysieke iiyama-scherm.
 - Registreer een schone installatie van de oorspronkelijke 1.0.0 apart. Er is incidenteel 0xC0000005 gemeld. De oorzaak is niet aangetoond. Bewaar bij herhaling installerhash, tijd, Windows-versie, foutmodule, gebeurtenislog en Windows Error Reporting-gegevens beveiligd. Een mislukte voorinstallatie bewijst geen mislukte upgrade en telt ook niet als geslaagde test. Gebruik een gecontroleerde momentopname van een werkende oude installatie voor een afzonderlijke upgradeproef.
 - Simuleer een geblokkeerde upgrade en controleer dat de oude installatie intact blijft. Test gegevensherstel en terugval op een kopie. Vertrouw voor terugval nooit uitsluitend op herinstallatie van 1.0.0. Bewaar een geteste systeemkopie en controleer of de oude versie de gekozen gegevenslocatie en het formaat ondersteunt.
 - Stop bij fouten alle schrijfacties en sluit de app volledig. Bewaar de actuele gegevens, uploads, logboeken en %LOCALAPPDATA%\Signage Beheer Backups extern. Controleer installer en SignageGuard.exe met Get-FileHash -Algorithm SHA256 tegen de apart bewaarde waarden. Volg [Onderbreking en herstel](README.md#onderbreking-en-herstel) voor pending, restore.pending en het geverifieerde back-upnummer. Verwijder geen statusbestanden. Herstel met de zelfstandige tool buiten de installatiemap. Gegevensherstel installeert geen oudere software. Zet waar nodig de geteste systeemkopie terug. Controleer opnieuw hashes, start, dashboard en scherm voordat beheer wordt hervat.

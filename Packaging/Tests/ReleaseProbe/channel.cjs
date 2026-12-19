@@ -39,7 +39,7 @@ function stage(dir,version) {
         fs.writeFileSync(location,source.replaceAll(from,()=>to));
     }
     const project='SignageAdmin.Web.csproj';
-    replace(project,'<Version>1.2.0</Version>','<Version>'+version+'</Version>');
+    replace(project,'<Version>1.2.1</Version>','<Version>'+version+'</Version>');
     for (const file of [project,'Properties/electron-builder.json'])
         replace(file,'nl.reliplan.signagebeheer',channel);
     for (const file of [project,'Properties/electron-builder.json','Services/StoragePaths.cs',
@@ -62,8 +62,8 @@ function stage(dir,version) {
     replace(tests,'/latest/download/signage-update.json','/download/'+tag+'/'+manifest);
     replace(tests,'/download/v1.2.91/Signage-Beheer-Setup-1.2.91.exe','/download/'+tag+'/'+asset);
     // Only record the verified file digest and HTTP origin, never a signed redirect URL.
-    replace(provider,'return verify(JSON.parse(Buffer.concat(chunks).toString(\'utf8\')), key);',`
-    const info = verify(JSON.parse(Buffer.concat(chunks).toString('utf8')), key);
+    replace(provider,'return requireApproval(info);',`
+    requireApproval(info);
     if (process.versions.electron) {
         const host = new URL(res.url);
         if (host.protocol !== 'https:') throw Error('Onveilige verbinding');

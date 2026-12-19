@@ -29,13 +29,16 @@
                 byId('updateFeedback').textContent = '';
             }
             byId('installed').textContent = installed;
-            byId('available').textContent = state?.available || '—';
+            byId('signedVersion').textContent = state?.last?.version || '—';
+            byId('approvalUntil').textContent = date(state?.last?.expires);
+            byId('approvalExpired').hidden = !state?.expired;
+            byId('available').textContent = state?.expired ? '—' : state?.available || '—';
             byId('checked').textContent = date(state?.checked);
             byId('updateMessage').textContent = state?.message || 'Geen verbinding met de Windows-updatefunctie.';
             byId('releaseNotes').textContent = state?.notes || 'Geen release-informatie beschikbaar.';
-            byId('download').hidden = !state?.available;
+            byId('download').hidden = state?.expired || !state?.available;
             byId('download').value = state?.progress || 0;
-            byId('percent').textContent = state?.available ? byId('download').value + '% gedownload' : '';
+            byId('percent').textContent = !byId('download').hidden ? byId('download').value + '% gedownload' : '';
             button.disabled = pending || !state?.enabled || state.busy || Date.now() < cooldown;
             const rows = (state?.history || []).map(entry => date(entry.time) + ' · ' + entry.message);
             if (!rows.length) rows.push('Nog geen meldingen beschikbaar.');

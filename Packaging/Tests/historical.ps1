@@ -1,5 +1,5 @@
 param(
-    [Parameter(Mandatory)][ValidateSet('1.0.0','1.1.0')][string]$Version,
+    [Parameter(Mandatory)][ValidateSet('1.0.0','1.1.0','1.2.0')][string]$Version,
     [Parameter(Mandatory)][string]$Candidate,
     [Parameter(Mandatory)][string]$CandidateHash
 )
@@ -18,6 +18,7 @@ $guard = Join-Path $env:RUNNER_TEMP 'SignageGuard.exe'
 $old = Join-Path $env:RUNNER_TEMP "original-$Version.exe"
 $asset = @{
     '1.0.0' = @(593543277,'41dde21b71b7e6edcf4985dac9c1235db8ca4a2b9ebf347519951df97378939a')
+    '1.2.0' = @(904163619,'3eeff3a20d551e919a827d2a9c48b3be33fdc2efe10163c266abdb489e54e907')
     '1.1.0' = @(900921388,'40188434872e717440cc519571a966d18b4dd37b4994573596255293a935e4e5')
 }[$Version]
 $token = $env:GH_TOKEN
@@ -138,7 +139,7 @@ try {
     if ($baseline.Count -ne 3) { throw 'Unexpected baseline' }
     Check-Startup 'original-start'
     Check-Data 'before-upgrade'
-    Install $Candidate '1.2.0'
+    Install $Candidate '1.2.1'
     Check-Data 'after-upgrade'
     if (Test-Path "$vault/pending") { throw 'Upgrade incomplete' }
     $completed = @(Get-ChildItem "$vault/*.completed")

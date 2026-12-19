@@ -4,7 +4,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const {test} = require('node:test');
 const {createRequire} = require('node:module');
-const {SignedProvider, publicKey, product, verify} = require('../Updates/release.cjs');
+const {SignedProvider, publicKey, product, verify, authenticate, observeRelease, requireApproval} = require('../Updates/release.cjs');
 const {validate, outsideHours, restartConfirmed} = require('../Updates/updates.cjs');
 const {NsisUpdater} = createRequire(path.resolve(process.argv[2], 'package.json'))('electron-updater');
 const pair = crypto.generateKeyPairSync('ed25519');
@@ -86,4 +86,133 @@ test('Offline goedkeuring bindt handtekening aan het gecontroleerde bestand', as
     fs.writeFileSync(file,data);
     run('seal');
     await validate(file,verify(JSON.parse(fs.readFileSync(path.join(dir,'signage-update.json'))),key));
+});
+
+const day = 86400000;
+test('Compatibel v1-manifest: echtheid, 30/90 dagen en exacte vervalgrens', () => {
+    for (const days of [30,90]) {
+        const expires = issued + days * day;
+        const envelope = sign({expires});
+        const info = authenticate(envelope,key);
+        assert.equal(verify(envelope,key,expires-1).version,'1.2.91');
+        assert.throws(()=>verify(envelope,key,expires),{code:'APPROVAL_EXPIRED'});
+        assert.throws(()=>requireApproval(info,issued-1));
+        assert.throws(()=>observeRelease(info,'1.2.90',null,issued-1));
+        assert.throws(()=>authenticate({...envelope,payload:sign({notes:'Vervalst'}).payload},key),/handtekening/);
+    }
+    for (const expires of [issued,issued-1,issued+90*day+1])
+        assert.throws(()=>authenticate(sign({expires}),key));
+});
+
+test('Geen downgrade, hergebruik van oude goedkeuring of andere installer onder dezelfde versie', () => {
+    const read = fields => authenticate(sign(fields),key);
+    const first = read({});
+    const last = JSON.parse(JSON.stringify(observeRelease(first,'1.2.90',null,issued)));
+    assert.equal(observeRelease(first,'1.2.90',last,issued),last);
+    assert.throws(()=>observeRelease(first,'1.2.92',null,issued),{code:'STALE_RELEASE'});
+    for (const fields of [{version:'1.2.9',issued:issued+1},{version:'1.3.0',issued:issued-1},
+        {notes:'Conflict'},{issued:issued+1,sha512:Buffer.alloc(64).toString('base64')}]) {
+        assert.throws(()=>observeRelease(read(fields),'1.2.1',last,issued+1),{code:'STALE_RELEASE'});
+    }
+    const renewed = observeRelease(read({issued:issued+1}),'1.2.90',last,issued+1);
+    assert.throws(()=>observeRelease(first,'1.2.90',renewed,issued+2),{code:'STALE_RELEASE'});
+    assert.equal(observeRelease(read({version:'1.2.100',issued:issued+2}),'1.2.91',renewed,issued+2).version,'1.2.100');
+});
+
+test('Na een jaar offline: geen installatie uit cache, wel herstel met nieuwe goedkeuring', async t => {
+    const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'offline-test-'));
+    const file=path.join(dir,'cached.exe');
+    fs.writeFileSync(file,data);
+    const old = issued-365*day;
+    const past = sign({issued:old,expires:old+30*day});
+    const cached = verify(past,key,old);
+    await assert.rejects(validate(file,cached),{code:'APPROVAL_EXPIRED'});
+    const original=global.fetch;
+    t.after(()=>{global.fetch=original;fs.rmSync(dir,{recursive:true,force:true});});
+    for (const installed of ['1.2.90','1.2.91']) {
+        let last=observeRelease(cached,installed,null,old);
+        const provider = new SignedProvider({key,observe:info=>{last=observeRelease(info,installed,last);}});
+        global.fetch=async()=>{throw Error('offline');};
+        await assert.rejects(provider.getLatestVersion(),/offline/);
+        global.fetch=async()=>Response.json(past);
+        await assert.rejects(provider.getLatestVersion(),{code:'APPROVAL_EXPIRED'});
+        assert(last.expired);
+        assert(observeRelease(cached,installed,last,old).expired);
+        global.fetch=async()=>Response.json(sign());
+        await validate(file,await provider.getLatestVersion());
+        assert(!last.expired);
+        global.fetch=async()=>Response.json(past);
+        await assert.rejects(provider.getLatestVersion(),{code:'STALE_RELEASE'});
+    }
+});
+
+test('Dashboard en journal na offline gebruik, herstart, vernieuwing en replay', async t => {
+    const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'journal-test-'));
+    const original=global.fetch;
+    t.after(()=>{global.fetch=original;fs.rmSync(dir,{recursive:true,force:true});});
+    const journal=path.join(dir,'updates.json');
+    fs.writeFileSync(journal,JSON.stringify({history:[{message:'Historie uit 1.2.0'}]}));
+    const app={getPath:()=>dir,getVersion:()=>'1.2.90',version:'1.2.90',isPackaged:true,
+        whenReady:async()=>{},userDataPath:dir,baseCachePath:dir,onQuit:()=>assert.fail('installatie')};
+    const old=sign({version:app.version,issued:issued-365*day,expires:issued-335*day});
+    let envelope=old, scheduled, manual=false, checks=0, snapshot;
+    global.fetch=async (url,options)=>{
+        if(url.startsWith('http://127.0.0.1:8001/internal/update-host')) {
+            snapshot=JSON.parse(options.body);
+            assert(url.endsWith('install=0'));
+            return Response.json({idle:false,allowed:false,check:manual});
+        }
+        checks++;
+        if(!envelope) throw Error('offline');
+        return Response.json(envelope);
+    };
+    class TestUpdater extends NsisUpdater {
+        constructor(options) {super(options,app);this.logger=null;}
+        downloadUpdate() {assert.fail('Onverwachte download');}
+    }
+    const deps={
+        'electron-updater':{NsisUpdater:TestUpdater},
+        electron:{BrowserWindow:{getAllWindows:()=>[]}},
+        './update-key.json':key.export({type:'spki',format:'der'}).toString('base64'),
+        './release.cjs':require('../Updates/release.cjs')
+    };
+    // Run the real host in isolation. Only the desktop, clock tick and HTTP are simulated.
+    const host={exports:{}};
+    require('node:vm').runInNewContext(fs.readFileSync(path.join(__dirname,'../Updates/updates.cjs'),'utf8'),{
+        module:host,require:name=>deps[name] || require(name),fetch:global.fetch,AbortSignal,performance,
+        process:{env:{}},console:{error:()=>{}},setTimeout:fn=>{scheduled=fn;}
+    });
+    async function check(restart=false) {
+        manual=!restart;
+        if(restart) await host.exports.start(app,'test',()=>{});
+        else await scheduled();
+        manual=false;
+        for(let i=0;i<100;i++) {
+            await new Promise(resolve=>setTimeout(resolve,10));
+            await scheduled();
+            if(!snapshot.busy) return JSON.parse(fs.readFileSync(journal));
+        }
+        assert.fail('Controle bleef actief');
+    }
+    const first=await check(true);
+    assert(first.expired && first.last.expired && !first.available);
+    assert.match(first.message,/verlopen/);
+    assert.equal(first.history[1].message,'Historie uit 1.2.0');
+    await scheduled();
+    assert.equal(checks,1);
+    assert.equal((await check(true)).history.length,2);
+    envelope=null;
+    assert.match((await check()).message,/Update gestopt/);
+    envelope=sign({version:app.version});
+    const current=await check();
+    assert.equal(current.expired,false);
+    assert.match(current.message,/Geen nieuwere versie/);
+    envelope=old;
+    const replay=await check(true);
+    assert.match(replay.message,/geweigerd/);
+    assert.deepEqual(replay.last,current.last);
+    envelope={...old,payload:sign({version:'1.3.0'}).payload};
+    const forged=await check();
+    assert.match(forged.message,/ondertekening/);
+    assert.deepEqual(forged.last,current.last);
 });

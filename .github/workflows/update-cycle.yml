@@ -1,16 +1,29 @@
-name: Windows updateproef 1.2.90 naar 1.2.91
+name: Windows updateproef compatibiliteit en geldigheid
 on:
   push:
-    branches: [migration/dotnet10-electron-core]
+    branches: [codex/onderhoudsarme-updates-1.2.1]
 permissions:
   contents: read
 jobs:
   update:
     runs-on: windows-2025
     timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        source: ['1.2.0', '1.2.90']
+    env:
+      TEST_SOURCE: ${{ matrix.source }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          persist-credentials: false
+      - name: Haal de exacte broncode van de stabiele versie op
+        if: matrix.source == '1.2.0'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 5e4019efd86ce19619a850e313f3dc7b21771590
+          path: baseline
           persist-credentials: false
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
         with:
@@ -35,7 +48,7 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: updateproef-${{ github.run_id }}-${{ github.run_attempt }}
+          name: updateproef-${{ matrix.source }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: results/
           if-no-files-found: error
           retention-days: 14

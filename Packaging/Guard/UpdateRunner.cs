@@ -19,7 +19,10 @@ internal static class UpdateRunner
                 throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
     }
 
-    internal static int Run(UpgradeStore store, string pid, string installer, string digest)
+    internal static bool IsApproved(long issued, long expires, long now) =>
+        issued >= 0 && issued <= now && now < expires && expires - issued <= 90L * 86400000;
+
+    internal static int Run(UpgradeStore store, string pid, string installer, string digest, long issued, long expires)
     {
         using var parent = Process.GetProcessById(int.Parse(pid));
         var app = parent.MainModule!.FileName;
@@ -40,6 +43,7 @@ internal static class UpdateRunner
         DisconnectConsole();
         if (!parent.WaitForExit(60000)) throw new IOException("Afsluiten mislukt");
         var result = 23;
+        var expired = false;
         try
         {
             // The Electron host terminates the backend on quit. Wait for its lease.
@@ -47,6 +51,11 @@ internal static class UpdateRunner
                 Thread.Sleep(200);
             if (Process.GetProcessesByName("SignageAdmin.Web").Length != 0 ||
                 DateTime.Now.Hour is < 2 or >= 5) throw new IOException("Installatie uitgesteld");
+            // Approval can expire while Electron or its backend is shutting down.
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            expired = expires <= now;
+            if (!IsApproved(issued, expires, now))
+                throw new InvalidDataException("Installatiegoedkeuring verlopen of ongeldig");
             using var setup = Process.Start(new ProcessStartInfo(installer)
             {
                 UseShellExecute = false, ArgumentList = { "--updated", "/S" },
@@ -62,7 +71,7 @@ internal static class UpdateRunner
             var restart = new ProcessStartInfo(app) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(app)! };
             restart.Environment.Remove("SIGNAGE_UPDATE_SESSION");
             restart.Environment["SIGNAGE_RESUME_PLAYER"] = "1";
-            restart.Environment["SIGNAGE_SETUP_RESULT"] = result.ToString();
+            restart.Environment["SIGNAGE_SETUP_RESULT"] = expired ? "approval-expired" : result.ToString();
             Process.Start(restart);
         }
         return result;

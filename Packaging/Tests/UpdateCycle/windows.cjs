@@ -9,9 +9,14 @@ const {_electron} = createRequire(require.resolve('../Practice/common.cjs'))('pl
 const fixture = require('./fixture.cjs');
 const tutorial = require('./ui.cjs');
 const env = process.env;
+const sourceVersion = env.TEST_SOURCE;
+assert(['1.2.0','1.2.90'].includes(sourceVersion));
+const legacy = sourceVersion === '1.2.0';
+const targetVersion = legacy ? '1.2.1' : '1.2.91';
+assert(!env.SIGNAGE_UPDATE_PUBLIC_KEY && !env.GH_TOKEN && !env.GITHUB_TOKEN);
 if (process.platform!=='win32' || process.arch!=='x64' || env.GITHUB_ACTIONS!=='true' ||
-    env.RUNNER_ENVIRONMENT!=='github-hosted' || env.GITHUB_REF!=='refs/heads/migration/dotnet10-electron-core')
-    throw Error('Alleen op de geïsoleerde Windows x64-runner van de migratiebranch.');
+    env.RUNNER_ENVIRONMENT!=='github-hosted' || env.GITHUB_REF!=='refs/heads/codex/onderhoudsarme-updates-1.2.1')
+    throw Error('Alleen op de geïsoleerde Windows x64-runner van de validatiebranch.');
 // Keep completed assertions available to the artifact step even on a hung desktop.
 let watchdog;
 function log(event, fields = {}) {
@@ -116,7 +121,7 @@ async function idle() {
 async function assertWaiting(active) {
     for(let i=0;i<15;i++) {
         const s=await status();
-        assert.equal(s?.installed,'1.2.90');
+        assert.equal(s?.installed,sourceVersion);
         assert.equal(s.state.progress,100);
         assert.equal((await read('/api/admin/status'))?.isActive,active);
         assert(!s.state.pending);
@@ -135,11 +140,11 @@ function seed() {
 run(async()=>{
     for(const dir of [root,vault,target]) assert(!fs.existsSync(dir),'Testprofiel moet leeg zijn');
     const originalZone=execFileSync('tzutil.exe',['/g'],{encoding:'utf8'}).trim();
-    const feed=await fixture(log);
+    const feed=await fixture(log,targetVersion);
     let chrome,app,profile;
     try {
-        const from=build('1.2.90',feed);
-        const to=build('1.2.91',feed);
+        const from=build(sourceVersion,feed);
+        const to=build(targetVersion,feed);
         await feed.approve(to);
         setup(from);
         const before=seed();
@@ -171,9 +176,30 @@ run(async()=>{
         await admin.locator('#updateHistory').getByText(/Update gestopt/).first().waitFor();
         assert.notEqual(await admin.textContent('#checked'),'—');
         await admin.screenshot({path:'results/rejected.png'});
-        await tutorial(chrome,url,1440);
-        await tutorial(chrome,url,390);
-        log('dashboard-and-tutorial');
+        if (!legacy) {
+            await tutorial(chrome,url,1440);
+            await tutorial(chrome,url,390);
+            log('dashboard-and-tutorial');
+            await closeDesktop(app);
+            await waitFor('exit-before-offline-test',async()=>!(await status()));
+            feed.mode='offline';
+            ({app,main}=await launch());
+            await waitFor('offline-blocked',async()=> (await status())?.state?.message.startsWith('Update gestopt'));
+            assert.equal(feed.downloads,0);
+            await closeDesktop(app);
+            await waitFor('offline-exit',async()=>!(await status()));
+            feed.mode='expired';
+            ({app,main}=await launch());
+            await admin.reload();
+            await admin.locator('#approvalExpired').waitFor({timeout:30000});
+            const expired=(await status()).state;
+            assert(expired.expired && expired.last.expired && !expired.available && !expired.pending);
+            assert.equal(expired.last.version,targetVersion);
+            assert.equal(feed.downloads,0);
+            assert(await admin.isHidden('#download'));
+            await admin.screenshot({path:'results/expired.png'});
+            log('year-old-approval-no-download');
+        }
         feed.mode='bad-file';
         await admin.locator('#checkUpdate button').click();
         await admin.getByText('Controle aangevraagd.').waitFor();
@@ -189,8 +215,8 @@ run(async()=>{
         ({app,main}=await launch());
         await main.locator('[data-nav=updates]').click();
         await main.waitForFunction(()=>{const n=document.querySelector('#download')?.value;return n>0 && n<100;},null,{timeout:60000});
-        assert.equal(await main.textContent('#available'),'1.2.91');
-        assert.match(await main.textContent('#releaseNotes'),/<b>1.2.91<\/b>/);
+        assert.equal(await main.textContent('#available'),targetVersion);
+        assert((await main.textContent('#releaseNotes')).includes('<b>'+targetVersion+'</b>'));
         assert.equal(await main.locator('#releaseNotes b').count(),0);
         await main.screenshot({path:'results/download.png'});
         await waitFor('background-download',async()=> (await status())?.state?.progress===100 &&
@@ -201,7 +227,31 @@ run(async()=>{
         await assertWaiting(false);
         await closeDesktop(app);
         await waitFor('daytime-exit',async()=>!(await status()));
+        // A real, previously verified download must not install once approval expires.
         setHour(2);
+        await feed.approve(to,50000);
+        const downloads=feed.downloads;
+        ({app,main}=await launch());
+        await waitFor('verified-cache',async()=> (await status())?.state?.progress===100);
+        assert.equal(feed.downloads,downloads);
+        await main.close();
+        await idle();
+        const blockedAt=Date.now();
+        await waitFor('expired-cache-blocked',async()=>{
+            const s=await status();
+            return legacy ? s?.state?.message.startsWith('Update gestopt') : s?.state?.expired;
+        },120);
+        while(Date.now()-blockedAt<75000) await sleep(1000);
+        const blocked=await status();
+        assert.equal(blocked.installed,sourceVersion);
+        assert(!blocked.state.pending);
+        assert.equal(feed.downloads,downloads);
+        assert.deepEqual(hashes(root),before);
+        assert.deepEqual(installedFiles.map(hash),installedHashes);
+        await closeDesktop(app);
+        await waitFor('expired-exit',async()=>!(await status()));
+        await feed.approve(to);
+        log('renewed-approval',{version:targetVersion});
         ({app,main}=await launch());
         profile=app.profilePath;
         const session=await chrome.newPage();
@@ -226,7 +276,7 @@ run(async()=>{
         app=null;
         const final=await waitFor('restart-confirmed',async()=>{
             const s=await status();
-            return s?.installed==='1.2.91' && s.state?.history.some(row=>row.message.includes('1.2.91 geïnstalleerd en opnieuw gestart')) && s;
+            return s?.installed===targetVersion && s.state?.history.some(row=>row.message.includes(targetVersion+' geïnstalleerd en opnieuw gestart')) && s;
         },240);
         fs.writeFileSync('results/history.json',JSON.stringify(final,null,2));
         await idle();
@@ -253,14 +303,19 @@ run(async()=>{
         execFileSync(guard,['restore',ids[0],'--confirm']);
         assert.deepEqual(hashes(root),before);
         ({app,main}=await launch());
-        await waitFor('restored-app-started',async()=> (await status())?.installed==='1.2.91');
+        await waitFor('restored-app-started',async()=> (await status())?.installed===targetVersion);
+        await waitFor('renewed-channel-current',async()=> (await status())?.state?.message==='Geen nieuwere versie beschikbaar.');
+        if (legacy) {
+            for (const width of [1440,390]) await tutorial(chrome,url,width,targetVersion);
+            log('upgraded-dashboard-and-tutorial');
+        }
         await main.close();
         await idle();
         const restored=await chrome.newPage();
         await restored.goto(url+'/preview/index.html');
         await restored.locator('#tpl-vrije-slide').waitFor();
         assert.deepEqual(hashes(root),before);
-        return {versions:['1.2.90','1.2.91'],checks:feed.checks,downloads:feed.downloads,restored:true};
+        return {versions:[sourceVersion,targetVersion],checks:feed.checks,downloads:feed.downloads,restored:true};
     } catch (error) {
         if (profile) {
             for(const name of ['updates.json','update-start.log']) {

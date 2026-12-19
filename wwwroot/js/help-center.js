@@ -72,7 +72,8 @@
             {target:'#updateBackup',title:'Je gegevens blijven bewaard',text:'De app controleert eerst een kopie van je slides en uploads. Lukt dat niet, dan stopt de installatie. Laat de back-upmap intact.',example:'Na een geslaagde installatie start de app opnieuw en gaat de slideshow verder.'},
             {target:'#updateHistory',title:'Controleer het resultaat',text:'Lees de nieuwste melding en vergelijk het versienummer. In dit voorbeeld is een bestand afgekeurd. De oude versie blijft draaien.',example:'Bij een tijdelijke netwerkfout probeert de app het na een uur opnieuw.'},
             {target:'#practiceChoice',title:'Reageer op een fout',text:'De controle keurt een bestand af. Kies hieronder wat je doet. Beide keuzes zijn alleen een oefening.',example:'Noteer de versie en de fout. Laat herstel van de gecontroleerde back-up over aan je beheerder.',action:'report-update'},
-            {target:'#updateHistory',title:'Controleer na herstel',text:'In dit voorbeeld heeft de beheerder het probleem opgelost. Lees de bevestiging, controleer de versie en bekijk je slides in het beheervoorbeeld.',example:'Versie 1.2.91 geïnstalleerd en opnieuw gestart.'}
+            {target:'#updateHistory',title:'Controleer na herstel',text:'In dit voorbeeld heeft de beheerder het probleem opgelost. Lees de bevestiging, controleer de versie en bekijk je slides in het beheervoorbeeld.',example:'Versie 1.2.91 geïnstalleerd en opnieuw gestart.'},
+            {target:'#updateTransfer',title:'Wat betekent goedkeuring verlopen?',text:'Stel dat deze computer maanden uit stond. De informatie is echt, maar de toestemming voor installatie is verlopen. Je kunt doorwerken. De app controleert over zes uur opnieuw.',example:'Ook bij 100% download blijft installatie geblokkeerd. Vraag je beheerder om hulp als je een update verwacht.'}
         ]},
         {id:'live',icon:'screen',title:'De liveweergave controleren',description:'Begrijp het staande scherm, de welkomstmelding en het verversen.',minutes:2,steps:[
             {target:'[data-nav="live"]',title:'Hier open je het scherm',text:'Het openbare kantoorscherm toont tijdens beheer de welkomstmelding. Kies Beheervoorbeeld om de actieve slides lokaal te controleren. Tijdens deze oefening blijven we veilig in het helpcentrum.',example:'De liveweergave gebruikt dezelfde actieve slides als de speler.',view:'slides'},
@@ -151,14 +152,18 @@
         $('helpCenter').hidden=true;
         $('practiceUpdates').hidden=false;
         $('practiceCheck').disabled=stepIndex!==1 || found;
-        $('installed').textContent=stepIndex===7?'1.2.91':'1.2.90';
-        $('available').textContent=found && stepIndex!==7?'1.2.91':'—';
+        const expired=stepIndex===8;
+        $('approvalExpired').hidden=!expired;
+        $('signedVersion').textContent=found?'1.2.91':'—';
+        $('approvalUntil').textContent=expired?'Gisteren, 02.15':found?'Over 30 dagen':'—';
+        $('installed').textContent=stepIndex>=7?'1.2.91':'1.2.90';
+        $('available').textContent=found && stepIndex<7?'1.2.91':'—';
         $('checked').textContent=found?'Vandaag, 02.15':'—';
         $('releaseNotes').textContent=found?'Verbeterde weergave van foto’s.':'Nog geen informatie.';
-        $('download').hidden=!found || stepIndex===7;
+        $('download').hidden=!found || stepIndex>=7;
         $('download').value=stepIndex>=3?100:65;
         $('percent').textContent=$('download').hidden?'':$('download').value+'% gedownload';
-        const message=stepIndex===7?'Versie 1.2.91 geïnstalleerd en opnieuw gestart.':stepIndex>=5?'Bestand afgekeurd. Installatie gestopt.':stepIndex>=3?'Wacht op installatie.':found?'Download gestart.':'Controle gepland.';
+        const message=expired?'Niet bevestigd of er een nieuwere versie is. De app blijft controleren.':stepIndex===7?'Versie 1.2.91 geïnstalleerd en opnieuw gestart.':stepIndex>=5?'Bestand afgekeurd. Installatie gestopt.':stepIndex>=3?'Wacht op installatie.':found?'Download gestart.':'Controle gepland.';
         $('updateMessage').textContent=message;
         const row=document.createElement('li');
         row.className='list-group-item';row.textContent=message;

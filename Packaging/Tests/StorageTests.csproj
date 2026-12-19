@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../Guard/UpdateRunner.cs" />
     <Compile Include="../../Models/Slide.cs;../../Services/UpgradeStore.cs;../../Services/StoragePaths.cs;../../Services/AtomicSlides.cs;../../Services/SlideService.cs" />
   </ItemGroup>
 </Project>

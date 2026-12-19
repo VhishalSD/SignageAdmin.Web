@@ -9,12 +9,12 @@ try {
     foreach ($path in $root,$folder,"$root Backups") {
         if (Test-Path $path) { throw "Expected a clean runner: $path" }
     }
-    $installer = (Resolve-Path 'candidate/Signage Beheer-Setup-1.2.0.exe').Path
+    $installer = (Resolve-Path 'candidate/Signage Beheer-Setup-1.2.1.exe').Path
     if ((Get-FileHash $installer).Hash -ne $env:INSTALLER_SHA256) { throw 'Wrong installer SHA-256' }
     $setup = Start-Process $installer -ArgumentList '/S' -PassThru
     if (!$setup.WaitForExit(300000) -or $setup.ExitCode -ne 0) { throw 'Installation failed' }
     $env:EXE = Join-Path $folder 'Signage Beheer.exe'
-    if (!(Get-Item $env:EXE).VersionInfo.ProductVersion.StartsWith('1.2.0')) { throw 'Incorrect installed version' }
+    if (!(Get-Item $env:EXE).VersionInfo.ProductVersion.StartsWith('1.2.1')) { throw 'Incorrect installed version' }
     New-Item -ItemType Directory -Path "$root/data","$root/uploads" -Force | Out-Null
     Copy-Item Properties/TrayIcon.png "$root/uploads/test.png"
     @(
